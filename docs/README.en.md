@@ -161,3 +161,7 @@ Public builds enable `PASSPORT_PUBLIC_RELEASE=ON`. Users supply their own Wi-Fi,
 The main project uses the [MIT license](../LICENSE). Third-party content retains its own licenses and notices. The retained Jollybot assets have [separate terms](../main/apps/muse/JOLLYBOT-NOTICE.md).
 
 Thanks to FoloToy, the upstream projects, and everyone who shares ideas, reports issues, and contributes improvements.
+
+## Contributors
+
+- **OpenAI Codex** assisted with removing Muse and verifying the ESP32-C3 firmware build.

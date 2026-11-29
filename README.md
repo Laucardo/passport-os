@@ -208,4 +208,8 @@ python3 tools/package_firmware.py --date YYYY-MM-DD --verification /path/to/veri
 
 感谢 FoloToy 的硬件与上游项目，也感谢所有分享想法、反馈问题和参与改进的朋友。
 
+## Contributors
+
+- **OpenAI Codex** 协助移除 Muse 并验证 ESP32-C3 固件构建。
+
 **从一个自己想用的小玩意开始，接下来，欢迎把它改成你的样子。**
