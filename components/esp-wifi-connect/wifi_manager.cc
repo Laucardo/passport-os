@@ -231,8 +231,9 @@ std::string WifiManager::GetMacAddress() const {
 
 // ==================== Config AP Mode ====================
 
-void WifiManager::StartConfigAp(bool external_portal, bool device_only) {
+void WifiManager::StartConfigAp(bool external_portal, bool device_only, std::string *session_password) {
     std::unique_lock<std::mutex> lock(mutex_);
+    if (session_password) session_password->clear();
 
     if (!initialized_) {
         ESP_LOGE(TAG, "Not initialized");
@@ -268,7 +269,7 @@ void WifiManager::StartConfigAp(bool external_portal, bool device_only) {
         StopConfigAp();
     });
 
-    config_ap_->Start(external_portal, device_only);
+    config_ap_->Start(external_portal, device_only, session_password);
     config_mode_active_ = true;
 
     lock.unlock();
@@ -295,6 +296,11 @@ void WifiManager::StopConfigAp() {
 bool WifiManager::IsConfigMode() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return config_mode_active_;
+}
+
+bool WifiManager::IsProtectedApClient(int socket_fd) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return config_mode_active_ && config_ap_->IsProtectedClient(socket_fd);
 }
 
 std::string WifiManager::GetApSsid() const {

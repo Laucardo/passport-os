@@ -11,7 +11,9 @@
 #include <esp_log.h>
 #include <esp_mac.h>
 #include <esp_netif.h>
+#include <esp_random.h>
 #include <lwip/ip_addr.h>
+#include <lwip/sockets.h>
 #include <nvs.h>
 #include <nvs_flash.h>
 #include <cJSON.h>
@@ -76,7 +78,7 @@ void WifiConfigurationAp::SetSsidPrefix(const std::string &ssid_prefix)
     ssid_prefix_ = ssid_prefix;
 }
 
-void WifiConfigurationAp::Start(bool external_portal, bool device_only)
+void WifiConfigurationAp::Start(bool external_portal, bool device_only, std::string *session_password)
 {
     // Register event handlers
     ESP_ERROR_CHECK(esp_event_handler_instance_register(WIFI_EVENT,
@@ -95,7 +97,7 @@ void WifiConfigurationAp::Start(bool external_portal, bool device_only)
         ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
         ESP_ERROR_CHECK(esp_wifi_start());
     } else {
-        StartAccessPoint();
+        StartAccessPoint(session_password);
         if (!external_portal) StartWebServer();
     }
     
@@ -148,8 +150,10 @@ std::string WifiConfigurationAp::GetSsid()
 #else
     ESP_ERROR_CHECK(esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP));
 #endif
+    // A new network name prevents phones from silently retrying a previous session's password.
+    const uint8_t *suffix = import_deadline_us_ ? session_suffix_ : mac + 4;
     char ssid[32];
-    snprintf(ssid, sizeof(ssid), "%s-%02X%02X", ssid_prefix_.c_str(), mac[4], mac[5]);
+    snprintf(ssid, sizeof(ssid), "%s-%02X%02X", ssid_prefix_.c_str(), suffix[0], suffix[1]);
     return std::string(ssid);
 }
 
@@ -159,7 +163,51 @@ std::string WifiConfigurationAp::GetWebServerUrl()
     return "http://192.168.4.1";
 }
 
-void WifiConfigurationAp::StartAccessPoint()
+// httpd may use a dual-stack listener and report IPv4 peers as ::ffff:a.b.c.d.
+static uint32_t socket_ipv4(const sockaddr_storage &address) {
+    if (address.ss_family == AF_INET)
+        return reinterpret_cast<const sockaddr_in &>(address).sin_addr.s_addr;
+#if CONFIG_LWIP_IPV6
+    if (address.ss_family == AF_INET6) {
+        const auto &ip = reinterpret_cast<const sockaddr_in6 &>(address).sin6_addr;
+        static constexpr uint8_t prefix[12] = {0,0,0,0,0,0,0,0,0,0,0xff,0xff};
+        if (memcmp(ip.s6_addr, prefix, sizeof(prefix)) == 0) {
+            uint32_t ipv4;
+            memcpy(&ipv4, ip.s6_addr + sizeof(prefix), sizeof(ipv4));
+            return ipv4;
+        }
+    }
+#endif
+    return 0;
+}
+
+bool WifiConfigurationAp::IsProtectedClient(int socket_fd) const {
+    if (!ap_netif_ || !import_deadline_us_ || esp_timer_get_time() >= import_deadline_us_) return false;
+    sockaddr_storage local{}, remote{};
+    socklen_t local_len = sizeof(local), remote_len = sizeof(remote);
+    if (getsockname(socket_fd, reinterpret_cast<sockaddr *>(&local), &local_len) != 0 ||
+        getpeername(socket_fd, reinterpret_cast<sockaddr *>(&remote), &remote_len) != 0) return false;
+
+    esp_netif_ip_info_t ap{};
+    uint32_t peer = socket_ipv4(remote);
+    if (!peer || esp_netif_get_ip_info(ap_netif_, &ap) != ESP_OK || !ap.ip.addr ||
+        socket_ipv4(local) != ap.ip.addr) return false;
+
+    // A verified upstream Wi-Fi connection may coexist with the phone hotspot.
+    // Reject ambiguous routes if the peer also belongs to the upstream LAN.
+    esp_netif_ip_info_t sta{};
+    auto *upstream = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+    if (upstream && esp_netif_is_netif_up(upstream) && esp_netif_get_ip_info(upstream, &sta) == ESP_OK &&
+        sta.ip.addr && (peer & sta.netmask.addr) == (sta.ip.addr & sta.netmask.addr)) return false;
+
+    wifi_sta_list_t stations{};
+    if (esp_wifi_ap_get_sta_list(&stations) != ESP_OK || stations.num != 1) return false;
+    esp_netif_pair_mac_ip_t client{};
+    memcpy(client.mac, stations.sta[0].mac, sizeof(client.mac));
+    return esp_netif_dhcps_get_clients_by_mac(ap_netif_, 1, &client) == ESP_OK && client.ip.addr == peer;
+}
+
+void WifiConfigurationAp::StartAccessPoint(std::string *session_password)
 {
     // Note: esp_netif_init() and esp_wifi_init() should be called once before calling this method
     // WiFi driver is initialized by WifiManager::Initialize() and kept alive
@@ -185,15 +233,36 @@ void WifiConfigurationAp::StartAccessPoint()
     dns_server_ = std::make_unique<DnsServer>();
     dns_server_->Start(ip_info.gw);
 
+    if (session_password) {
+        // ESP32-C3 supplies RF entropy while Wi-Fi is running. Start STA alone before
+        // enabling the AP, so no station can ever join with a stale or empty password.
+        ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
+        ESP_ERROR_CHECK(esp_wifi_start());
+        uint8_t entropy[16];
+        esp_fill_random(entropy, sizeof(entropy));
+        esp_fill_random(session_suffix_, sizeof(session_suffix_));
+        static constexpr char alphabet[] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        static_assert(sizeof(alphabet) == 33);
+        session_password->resize(sizeof(entropy));
+        for (size_t i = 0; i < sizeof(entropy); ++i)
+            (*session_password)[i] = alphabet[entropy[i] & 31];
+        ESP_ERROR_CHECK(esp_wifi_stop());
+        import_deadline_us_ = esp_timer_get_time() + 15LL * 60 * 1000000;
+    }
+
     // Get the SSID
     std::string ssid = GetSsid();
 
     // Set the WiFi configuration
     wifi_config_t wifi_config = {};
-    strcpy((char *)wifi_config.ap.ssid, ssid.c_str());
+    memcpy(wifi_config.ap.ssid, ssid.data(), ssid.size());
     wifi_config.ap.ssid_len = ssid.length();
     wifi_config.ap.max_connection = 4;
-    wifi_config.ap.authmode = WIFI_AUTH_OPEN;
+    wifi_config.ap.authmode = session_password ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+    if (session_password) {
+        memcpy(wifi_config.ap.password, session_password->data(), session_password->size());
+        wifi_config.ap.pairwise_cipher = WIFI_CIPHER_TYPE_CCMP;
+    }
 
     // Start the WiFi Access Point
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_APSTA));
@@ -207,7 +276,7 @@ void WifiConfigurationAp::StartAccessPoint()
     ESP_ERROR_CHECK(esp_wifi_set_band_mode(WIFI_BAND_MODE_2G_ONLY));
 #endif
 
-    ESP_LOGI(TAG, "Access Point started with SSID %s (open)", ssid.c_str());
+    ESP_LOGI(TAG, "Access Point started with SSID %s", ssid.c_str());
 
     // 加载高级配置
     nvs_handle_t nvs;
@@ -955,6 +1024,7 @@ void WifiConfigurationAp::SmartConfigEventHandler(void *arg, esp_event_base_t ev
 #endif // !CONFIG_IDF_TARGET_ESP32P4
 
 void WifiConfigurationAp::Stop() {
+    import_deadline_us_ = 0;
 #if !CONFIG_IDF_TARGET_ESP32P4
     // 停止SmartConfig服务
     if (sc_event_instance_) {

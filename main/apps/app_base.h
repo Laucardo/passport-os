@@ -27,6 +27,7 @@ typedef enum {
     APP_ID_LISTS,
     APP_ID_PODCAST,
     APP_ID_AUDIOBOOK,
+    APP_ID_AUTHENTICATOR,
     APP_ID_COUNT
 } passport_app_id_t;
 
@@ -39,7 +40,7 @@ typedef enum {
     BTN_EVT_DOUBLE, // resolved by ADC task; reserved for global OK shortcut
 } app_btn_event_t;
 
-typedef struct {
+typedef struct passport_app {
     passport_app_id_t id;
     const char *name;           // 中文显示名称
     const char *en_name;        // 英文标签
@@ -58,9 +59,12 @@ typedef struct {
     bool (*prepare_stop)(void) = nullptr;
     // Consume long OK to navigate inside the app. False lets the registry exit.
     bool (*on_back)(void) = nullptr;
+    // Called under the LVGL lock before sleep to conceal sensitive screen content.
+    void (*on_screen_off)(void) = nullptr;
 #else
     bool (*prepare_stop)(void);
     bool (*on_back)(void);
+    void (*on_screen_off)(void);
 #endif
 } passport_app_t;
 

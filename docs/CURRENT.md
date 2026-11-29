@@ -12,10 +12,14 @@ GitHub（2026-11-14）：当前目录已关联 `https://github.com/manchunx7-bit
 - 小智及表情：`main/apps/xiaozhi/`；全局双击确定自动进入对话，手势在 `main/launcher/ok_gesture.h`。
 - 语音工具：`main/device_control*`、`main/voice_intent*`；清单、提醒、番茄钟分别位于 `main/apps/lists/`、`reminders/`、`pomodoro/`。
 - 音乐、电台、播客、听书、随身语音：`main/apps/netease/`、`radio/`、`podcast/`、`audiobook/`、`voice/`。
-- AI 资讯及其他应用：`main/apps/aihot/`、游戏、秒表等相应目录。14 个抽屉卡片的名称和顺序以 `app_registry.cc` 为准。
+- AI 资讯及其他应用：`main/apps/aihot/`、游戏、秒表等相应目录。15 个抽屉卡片的名称和顺序以 `app_registry.cc` 为准。
 - 字库 `main/fonts/`，统一 UI `main/ui/`；Wi-Fi `components/esp-wifi-connect/`，硬件 `components/bsp/`。
 
 ## 最新行为与边界
+
+2026-11-29：本 Fork 新增「验证器」。手机连接设备屏幕上显示的 WPA2 热点，通过 `192.168.4.1` 填写账号名和 Base32 密钥。可保存 12 个账号，导入窗口持续 15 分钟。设备上选择账号后显示六位 SHA-1 TOTP 和 30 秒倒计时，息屏后返回账号列表。密钥由本机生成的 AES-256-GCM 存储密钥保护，普通固件的原始 NVS 备份足以恢复账号。设备身份分区保留；真机手机连接、掉电重启及按键看码待验。
+
+该版本已用 ESP-IDF 5.5.3 发布配置构建，应用镜像 3,401,712 B，首块堆 97,096 B，分区与 SRAM 检查通过。已核对镜像内嵌手机页面和导入接口，并用真实 mbed TLS 校验 TOTP 标准向量。主机回归的 69 项校验在 Windows 兼容环境中逐项通过，涉及 POSIX 路径和城市目录压缩快照的检查使用了兼容环境。
 
 2026-11-29：本 Fork 从固件移除 Muse 应用、手机设置和小智入口、专用 SDK、Noise 组件及串口诊断，默认停用蓝牙。应用编号和 Flash 分区保持兼容，保留生成素材和第三方许可。随身语音继续使用 Wi-Fi UDP。ESP-IDF 5.5.3 发布配置构建、镜像布局与 SRAM 检查通过，应用镜像 3,392,464 B，首块堆 97,168 B。相关主机测试覆盖应用注册、小智、随身语音、收音机生命周期、配网和图片存储。Windows 全量主机回归受 POSIX 网络头文件和城市快照字节比对限制，尚未真机验证。
 

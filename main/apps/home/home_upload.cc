@@ -1,5 +1,6 @@
 #include "apps/home/home_upload.h"
 
+#include "apps/authenticator/authenticator_store.h"
 #include "apps/home/home_profile.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
@@ -21,6 +22,7 @@
 #include "home_wifi_selection.h"
 #include <mutex>
 #include "esp_timer.h"
+#include "mbedtls/platform_util.h"
 #include "phone_time.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -72,7 +74,10 @@ static esp_err_t send_json(httpd_req_t *req, int status, const char *json) {
     httpd_resp_set_type(req, "application/json");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store, max-age=0");
     httpd_resp_set_status(req, status == 200 ? "200 OK" :
-                              status == 401 ? "401 Unauthorized" : "400 Bad Request");
+                              status == 401 ? "401 Unauthorized" :
+                              status == 403 ? "403 Forbidden" :
+                              status == 409 ? "409 Conflict" :
+                              status == 500 ? "500 Internal Server Error" : "400 Bad Request");
     httpd_resp_send(req, json, HTTPD_RESP_USE_STRLEN);
     return ESP_OK;
 }
@@ -411,6 +416,86 @@ static esp_err_t reply_object(httpd_req_t *req, cJSON *root) {
     return err;
 }
 
+// Accept one flat object. This also bounds the cJSON parser's stack use on tiny HTTP tasks.
+static bool flat_authenticator_json(const char *data, size_t size) {
+    bool quoted = false, opened = false;
+    for (size_t i = 0; i < size; ++i) {
+        const char c = data[i];
+        if (!c) return false;
+        if (quoted && c == '\\') {
+            if (++i >= size || !data[i]) return false;
+            if (size - i >= 5 && std::memcmp(data + i, "u0000", 5) == 0) return false;
+        } else if (c == '"') {
+            quoted = !quoted;
+        } else if (!quoted && c == '{') {
+            if (opened) return false;
+            opened = true;
+        } else if (!quoted && c == '[') {
+            return false;
+        }
+    }
+    return opened && !quoted;
+}
+
+static bool authenticator_ap_client(httpd_req_t *req) {
+    return !s_finish_at.load() &&
+           WifiManager::GetInstance().IsProtectedApClient(httpd_req_to_sockfd(req));
+}
+
+static esp_err_t handler_authenticator_post(httpd_req_t *req) {
+    if (!token_ok(req)) return send_json(req, 401, "{\"error\":\"unauthorized\"}");
+    if (!authenticator_ap_client(req)) return send_json(req, 403, "{\"error\":\"authenticator_window\"}");
+
+    char type[32];
+    if (httpd_req_get_hdr_value_str(req, "Content-Type", type, sizeof(type)) != ESP_OK ||
+        std::strcmp(type, "application/json") != 0)
+        return send_json(req, 400, "{\"error\":\"json\"}");
+
+    char body[512];
+    const size_t length = req->content_len;
+    if (!length || length >= sizeof(body)) return send_json(req, 400, "{\"error\":\"size\"}");
+    size_t received = 0;
+    const int64_t deadline = esp_timer_get_time() + 10000000;
+    while (received < length) {
+        const int n = esp_timer_get_time() < deadline ? httpd_req_recv(req, body + received, length - received) : -1;
+        if (n <= 0 || static_cast<size_t>(n) > length - received) {
+            mbedtls_platform_zeroize(body, sizeof(body));
+            return send_json(req, 400, "{\"error\":\"recv\"}");
+        }
+        received += n;
+    }
+    body[length] = '\0';
+    if (!authenticator_ap_client(req)) {
+        mbedtls_platform_zeroize(body, sizeof(body));
+        return send_json(req, 403, "{\"error\":\"authenticator_window\"}");
+    }
+    cJSON *root = flat_authenticator_json(body, length)
+                ? cJSON_ParseWithLengthOpts(body, length + 1, nullptr, true) : nullptr;
+    mbedtls_platform_zeroize(body, sizeof(body));
+    if (!root) return send_json(req, 400, "{\"error\":\"json\"}");
+    const cJSON *name = cJSON_GetObjectItemCaseSensitive(root, "name");
+    const cJSON *secret = cJSON_GetObjectItemCaseSensitive(root, "secret");
+    AuthenticatorSave result = AuthenticatorSave::InvalidName;
+    if (cJSON_IsString(name)) {
+        result = cJSON_IsString(secret) ? authenticator_save(name->valuestring, secret->valuestring)
+                                       : AuthenticatorSave::InvalidSecret;
+    }
+    if (result == AuthenticatorSave::Ok) wifi_phone_time_apply(root);
+    for (auto *item = root->child; item; item = item->next) {
+        if (item->valuestring) mbedtls_platform_zeroize(item->valuestring, std::strlen(item->valuestring));
+    }
+    cJSON_Delete(root);
+
+    switch (result) {
+        case AuthenticatorSave::Ok:            return send_json(req, 200, "{\"ok\":true}");
+        case AuthenticatorSave::InvalidName:   return send_json(req, 400, "{\"error\":\"authenticator_name\"}");
+        case AuthenticatorSave::InvalidSecret: return send_json(req, 400, "{\"error\":\"authenticator_secret\"}");
+        case AuthenticatorSave::DuplicateName: return send_json(req, 409, "{\"error\":\"authenticator_duplicate\"}");
+        case AuthenticatorSave::Full:          return send_json(req, 409, "{\"error\":\"authenticator_full\"}");
+        default:                               return send_json(req, 500, "{\"error\":\"authenticator_store\"}");
+    }
+}
+
 static esp_err_t handler_setup(httpd_req_t *req) {
     if (!token_ok(req)) return send_json(req, 401, "{\"error\":\"unauthorized\"}");
     auto *root = cJSON_CreateObject();
@@ -421,6 +506,7 @@ static esp_err_t handler_setup(httpd_req_t *req) {
     for (const auto &item : s_saved_networks)
         cJSON_AddItemToArray(saved, cJSON_CreateString(item.ssid.c_str()));
     cJSON_AddBoolToObject(root, "finishing", s_finish_at.load() != 0);
+    cJSON_AddBoolToObject(root, "authenticator", authenticator_ap_client(req));
     {
         std::lock_guard<std::mutex> lock(s_network_mutex);
         cJSON_AddStringToObject(root, "ssid", s_target_ssid.c_str());
@@ -522,7 +608,7 @@ esp_err_t home_upload_start(void) {
 
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.stack_size = 6144;
-    config.max_uri_handlers = 15;
+    config.max_uri_handlers = 16;
     // 10 lwIP sockets total: leave room for DNS, SNTP, control/listen sockets,
     // and a new accept before LRU eviction. Phone OS probes also use HTTP.
     config.max_open_sockets = 3;
@@ -549,6 +635,7 @@ esp_err_t home_upload_start(void) {
     const httpd_uri_t cards_get = {"/api/cards", HTTP_GET, handler_cards_get, NULL};
     const httpd_uri_t cards_post = {"/api/cards", HTTP_POST, handler_cards_post, NULL};
     const httpd_uri_t setup_uri = {"/api/setup", HTTP_GET, handler_setup, NULL};
+    const httpd_uri_t authenticator_uri = {"/api/authenticator", HTTP_POST, handler_authenticator_post, NULL};
     const httpd_uri_t networks_uri = {"/api/networks", HTTP_GET, handler_networks, NULL};
     const httpd_uri_t connect_uri = {"/api/connect", HTTP_POST, handler_connect, NULL};
     const httpd_uri_t finish_uri = {"/api/finish", HTTP_POST, handler_finish, NULL};
@@ -560,7 +647,7 @@ esp_err_t home_upload_start(void) {
         {&profile_post, "POST /api/profile"}, {&avatar_post, "POST /api/avatar"}, {&avatar_get, "GET /api/avatar"},
         {&share_post, "POST /api/share"},
         {&share_get, "GET /api/share"}, {&cards_get, "GET /api/cards"}, {&cards_post, "POST /api/cards"},
-        {&setup_uri, "GET /api/setup"}, {&networks_uri, "GET /api/networks"},
+        {&setup_uri, "GET /api/setup"}, {&authenticator_uri, "POST /api/authenticator"}, {&networks_uri, "GET /api/networks"},
         {&connect_uri, "POST /api/connect"}, {&finish_uri, "POST /api/finish"},
         {&captive_uri, "captive portal"},
     };

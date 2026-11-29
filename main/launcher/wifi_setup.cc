@@ -40,8 +40,9 @@ void wifi_setup_start(void) {
     home_profile_init();
     if (SsidManager::GetInstance().GetSsidList().empty()) s_required = true;
     auto &wifi = WifiManager::GetInstance();
-    wifi.StartConfigAp(true); // DNS/AP only; one shared HTTP server owns the full flow.
-    const auto err = home_upload_start();
+    std::string password;
+    wifi.StartConfigAp(true, false, &password);
+    const auto err = password.empty() ? ESP_ERR_INVALID_STATE : home_upload_start();
     bsp_lvgl_lock(-1);
     s_screen = lv_obj_create(nullptr);
     lv_obj_remove_flag(s_screen, LV_OBJ_FLAG_SCROLLABLE);
@@ -54,12 +55,14 @@ void wifi_setup_start(void) {
     // The complete product name needs slightly more than the usual 216px row.
     lv_obj_set_pos(welcome, 8, 44);
     lv_obj_set_width(welcome, 224);
-    line("1 连接设备热点",84,UI_TEXT_DIM);
-    auto *ssid = line(wifi.GetApSsid().c_str(),110,UI_ACCENT,&ui_font_20);
-    lv_obj_set_pos(ssid, 8, 110);
+    line("1 连接设备热点",74,UI_TEXT_DIM);
+    auto *ssid = line(wifi.GetApSsid().c_str(),96,UI_ACCENT,&ui_font_20);
+    lv_obj_set_pos(ssid, 8, 96);
     lv_obj_set_width(ssid, 224);
-    line("2 手机浏览器打开",158,UI_TEXT_DIM);
-    line("192.168.4.1",190,UI_ACCENT,&ui_digits_32);
+    line("热点密码",124,UI_TEXT_DIM);
+    line(password.c_str(),146,UI_ACCENT,&lv_font_montserrat_14);
+    line("2 手机浏览器打开",175,UI_TEXT_DIM);
+    line("192.168.4.1",196,UI_ACCENT,&ui_digits_32);
     s_status=line(err==ESP_OK?"提示无互联网时选保留":"服务未启动，确定重试",242,UI_TEXT_DIM);
     lv_obj_set_height(s_status,22);lv_label_set_long_mode(s_status,LV_LABEL_LONG_DOT);
     ui_pixel_footer(s_screen,"配网、资料、名片一起设置",s_required?"长按确定跳过配网":"长按确定返回首页",&buddy_font_16);

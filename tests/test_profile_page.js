@@ -23,6 +23,7 @@ let imageMode='ok';
 class Image {constructor(){this.naturalWidth=240;this.naturalHeight=320}set src(v){this._src=v;const mode=imageMode;if(mode!=='stall')setImmediate(()=>mode==='error'?this.onerror?.():this.onload?.())}get src(){return this._src}}
 let state='idle',saved=false,failShare=false,denyFinish=false,emptyScan=true,failScan=false;
 let connectError='';
+let protectedHotspot=false,authenticatorError='',authenticatorGate=null;
 let avatarError='',avatarDeviceCode='ESP_FAIL';
 let failCities=false,cityGate=null;let savedProfile={name:'测试',signature:'已有签名',address:'原地址',city:'自定义城市',lat:'22.3',lon:'113.6',avatar:true,share_image:true,portrait_styles:[{id:0,label:'原图',palette:[0,0,0,0]},{id:1,label:'经典绿',palette:[0x254d36,0x4b8060,0x80b795,0xa8edbb]},{id:2,label:'旅行仪器',palette:[0x484d43,0x797d69,0xb6b7a0,0xeee7d6]},{id:3,label:'像素白',palette:[0x374543,0x637771,0xadbfb1,0xf1eee6]},{id:4,label:'霓虹黑',palette:[0x343c55,0x657593,0xb3c5d8,0xf4f4f6]},{id:5,label:'曜石工坊',palette:[0x343740,0x646978,0xa8aeb8,0xf5f3ee]}]};let gallery=[{slot:0,bytes:12000}],blobBytes=20000,qualityAttempts=[];
 const phoneWindow={__T:314159,scrollTo(){},addEventListener(){},isSecureContext:false,crypto:require('node:crypto').webcrypto,location:{origin:'http://192.168.4.1'}};
@@ -33,7 +34,11 @@ const context=vm.createContext({document:{getElementById:get,createElement:()=>n
  if(url.startsWith('/api/cities')){if(cityGate)await cityGate;if(failCities)throw new Error('offline');result=cityCatalog;}
  if(url.startsWith('/api/profile')&&!options.method)result=savedProfile;
  if(url.startsWith('/api/avatar')&&options.method==='POST'&&avatarError){ok=false;result={error:avatarError,code:avatarDeviceCode};}
- if(url.startsWith('/api/setup'))result={state,saved_network:saved,saved_networks:saved?['Absent Wi-Fi','Test Wi-Fi']:[],ssid:'Test Wi-Fi'};
+ if(url.startsWith('/api/setup'))result={state,saved_network:saved,saved_networks:saved?['Absent Wi-Fi','Test Wi-Fi']:[],ssid:'Test Wi-Fi',authenticator:protectedHotspot};
+ if(url.startsWith('/api/authenticator')){
+  if(authenticatorGate)await authenticatorGate;
+  if(authenticatorError){ok=false;result={error:authenticatorError};}
+ }
  if(url.startsWith('/api/connect')&&connectError){ok=false;result={error:connectError};}
  if(url.startsWith('/api/networks')){if(failScan)throw new Error('offline');result=emptyScan?[]:[{ssid:'Test Wi-Fi',secure:true}];}
  if(url.startsWith('/api/cards')){if(options.method==='POST'){const order=JSON.parse(options.body).order;gallery=order.map(slot=>gallery.find(c=>c.slot===slot));}else result={max:6,per_image_bytes:24576,storage_free:1900000,storage_reserve:65536,images:gallery.map(c=>({...c}))};}
@@ -298,4 +303,32 @@ console.log('Image feedback: filename preservation, distinct decode/encode stage
 console.log('Multiselect: unfiltered multiple file input, multiple photo alternative, separate single replacement, cancelled replacement isolation and non-image rejection: PASS');
  console.log('Card gallery: six-image limit, sequential compression, released original bitmaps, quality ladder, reject oversized, stable slots, reorder/delete and partial-save retry: PASS');
  console.log('Phone setup: Wi-Fi/images, nationwide cities, phone GPS/raw coordinates, permission/timeout/manual override, HTTPS popup authentication and copy fallback: PASS');
+ // A first-time device accepts an account before connecting to any home network.
+ state='idle';saved=false;context.step(1);await context.load();
+ const submitAuth=()=>get('authenticatorForm').onsubmit({preventDefault(){}});
+ const account=get('authenticatorName'),secret=get('authenticatorSecret');
+ const authPosts=()=>posts().filter(r=>r.url.startsWith('/api/authenticator'));
+ account.value=' Test account ';secret.value='JBSW Y3DP EHPK 3PXP';
+ assert.equal(get('authenticatorForm').hidden,true);await submitAuth();assert.equal(authPosts().length,0);
+ protectedHotspot=true;await context.load();assert.equal(get('authenticatorForm').hidden,false);
+ secret.value='000000';await submitAuth();assert.equal(authPosts().length,0);
+ secret.value='JBSW Y3DP EHPK 3PXP';account.value='测'.repeat(17);await submitAuth();assert.equal(authPosts().length,0);
+ account.value=' Test account ';let releaseAuth;
+ authenticatorGate=new Promise(resolve=>{releaseAuth=resolve});
+ const savingAuth=submitAuth();await submitAuth();await flush();assert.equal(authPosts().length,1);
+ const authPost=authPosts()[0],authData=JSON.parse(authPost.options.body);
+ assert.equal(authPost.url,'/api/authenticator?t=314159');
+ assert.equal(authData.name,'Test account');assert.equal(authData.secret,secret.value);
+ assert.ok(Number.isInteger(authData.epoch)&&Math.abs(authData.epoch-Date.now()/1000)<5);
+ releaseAuth();await savingAuth;authenticatorGate=null;
+ assert.equal(secret.value,'');assert.equal(account.value,'');assert.match(get('authenticatorStatus').textContent,/已保存/);
+ account.value='Duplicate';secret.value='JBSWY3DPEHPK3PXP';authenticatorError='authenticator_duplicate';
+ await submitAuth();assert.match(get('authenticatorStatus').textContent,/同名/);assert.equal(account.value,'Duplicate');
+ assert.equal(get('authenticatorSave').disabled,false);
+ protectedHotspot=false;
+ const postsBeforeExpiry=authPosts().length;await submitAuth();
+ assert.equal(authPosts().length,postsBeforeExpiry,'expired window blocks transmission of the secret');
+ assert.equal(get('authenticatorForm').hidden,true);assert.equal(secret.value,'');
+ context.step(3);assert.equal(get('authenticatorSection').hidden,true);assert.equal(secret.value,'');
+ console.log('2FA phone form: protected session, offline save, validation, duplicate submission, retry and clearing secrets: PASS');
 })().catch(e=>{console.error(e);process.exitCode=1});

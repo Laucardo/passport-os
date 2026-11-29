@@ -39,7 +39,9 @@ public:
     void SetLanguage(const std::string &language);
     void SetShowOtaConfig(bool show) { show_ota_config_ = show; }
     void SetShowSleepConfig(bool show) { show_sleep_config_ = show; }
-    void Start(bool external_portal = false, bool device_only = false);
+    void Start(bool external_portal = false, bool device_only = false,
+               std::string *session_password = nullptr);
+    bool IsProtectedClient(int socket_fd) const;
     int LastDisconnectReason() const { return last_disconnect_reason_.load(); }
     void Stop();
 #if !CONFIG_IDF_TARGET_ESP32P4
@@ -71,6 +73,8 @@ private:
     bool is_connecting_ = false;
     std::atomic<int> last_disconnect_reason_{0};
     esp_netif_t* ap_netif_ = nullptr;
+    int64_t import_deadline_us_ = 0;
+    uint8_t session_suffix_[2]{};
     std::vector<wifi_ap_record_t> ap_records_;
 
     // 高级配置项
@@ -84,7 +88,7 @@ private:
     // Callbacks
     std::function<void()> on_exit_requested_;
 
-    void StartAccessPoint();
+    void StartAccessPoint(std::string *session_password);
     void StartScan();
     void StartWebServer();
 

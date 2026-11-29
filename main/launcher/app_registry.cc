@@ -46,6 +46,7 @@ extern const passport_app_t g_pomodoro_app;
 extern const passport_app_t g_netease_app;
 extern const passport_app_t g_reminders_app;
 extern const passport_app_t g_lists_app;
+extern const passport_app_t g_authenticator_app;
 
 namespace {
 
@@ -62,6 +63,7 @@ const passport_app_t *s_apps[] = {
     &g_voice_app,
     &g_pomodoro_app,
     &g_stopwatch_app,
+    &g_authenticator_app,
     &g_reminders_app,
     &g_lists_app,
     &g_tetris_app,
@@ -73,7 +75,8 @@ const passport_app_t *s_apps[] = {
 constexpr size_t kAppCount = sizeof(s_apps) / sizeof(s_apps[0]);
 bool feedback_allowed(passport_app_id_t id) {
     return id == APP_ID_HOME || id == APP_ID_LAUNCHER || id == APP_ID_SETTINGS ||
-           id == APP_ID_WIFI || id == APP_ID_STOPWATCH || id == APP_ID_POMODORO || id == APP_ID_TETRIS || id == APP_ID_REMINDERS || id == APP_ID_LISTS;
+           id == APP_ID_WIFI || id == APP_ID_STOPWATCH || id == APP_ID_POMODORO || id == APP_ID_TETRIS ||
+           id == APP_ID_REMINDERS || id == APP_ID_LISTS || id == APP_ID_AUTHENTICATOR;
 }
 std::atomic<passport_app_id_t> s_active_id{APP_ID_LAUNCHER};
 wake_gate_t s_wake_gate{};
@@ -647,6 +650,8 @@ void app_registry_tick(void) {
                 return;
             }
             bsp_display_backlight(0);
+            const auto *app = app_registry_get_by_id(s_active_id.load());
+            if (app && app->on_screen_off) app->on_screen_off();
             bsp_display_power(false); // DISPOFF+SLPIN 面板真睡眠,只关背光会有内容残影
             lv_timer_t *refr = lv_display_get_refr_timer(lv_display_get_default());
             if (refr) lv_timer_pause(refr);

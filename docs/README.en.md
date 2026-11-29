@@ -4,7 +4,7 @@
 
 **A small device worth keeping in your daily routine.**
 
-Community firmware for the FoloToy AI Passport, based on ESP32-C3 with 8 MB Flash. It brings fourteen apps and five visual themes together with shared settings, Wi-Fi setup, audio, battery reporting, and power management.
+Community firmware for the FoloToy AI Passport, based on ESP32-C3 with 8 MB Flash. It brings fifteen apps and five visual themes together with shared settings, Wi-Fi setup, audio, battery reporting, and power management.
 
 **Ask Xiaozhi to adjust the volume, switch themes, play music, podcasts or audiobooks, and set reminders on the device.**
 
@@ -66,7 +66,10 @@ Voice tools require a network connection and Xiaozhi configuration. NetEase play
 | Sound Jump | Longer sounds jump farther; release your voice to jump | Works offline |
 | Tetris | Stack blocks and clear lines | Works offline |
 | Stopwatch | Timing, splits, pause, and resume | Works offline |
+| Authenticator | Add an account from your phone, then select it on Passport to see its six-digit code | TOTP works offline once the clock is set |
 | Pomodoro | Focus sessions, breaks, and completion chimes | Works offline |
+
+To add a 2FA account, open Phone Setup, join the hotspot using the name and temporary password shown on Passport, and visit `http://192.168.4.1`. Enter the account label and Base32 setup key under **2FA**. Select the account in Authenticator and press OK to view its six-digit code. It supports SHA-1 TOTP with a 30-second period. Protect NVS and full flash backups because both contain the encrypted records and the device-generated storage key.
 
 ## Five themes & true-color portraits
 
@@ -94,7 +97,7 @@ Use only the matching FoloToy AI Passport hardware revision with ESP32-C3 and 8 
 
 **Back up first.** A full image overwrites configuration in its written range. A complete reset also requires erasing flash. To preserve settings and images, verify the partition layout and use the application image without erasing the whole flash. See the [Safe Flashing Guide](safe-flashing.en.md) for Windows, macOS, and Linux commands, backup steps, and recovery from a wrong offset.
 
-On first boot, connect your phone to the device's password-free `Passport-WiFi-xxxx` hotspot and open `http://192.168.4.1`. Follow the setup page to select Wi-Fi, city, and personal details. Xiaozhi requires your own service configuration. AI Voice requires its Windows companion.
+On first boot, connect your phone to the `Passport-WiFi-xxxx` hotspot using the temporary password on the device screen, then open `http://192.168.4.1`. Follow the setup page to select Wi-Fi, city, and personal details. Xiaozhi requires your own service configuration. AI Voice requires its Windows companion.
 
 ## Make your own version
 

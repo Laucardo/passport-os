@@ -41,6 +41,7 @@ done
     tests/test_stopwatch.c main/apps/stopwatch/stopwatch_core.c -o "$test_dir/stopwatch"
 "$test_dir/stopwatch"
 python3 tests/test_wifi_configure.py
+python3 tests/test_wifi_protected_portal.py
 python3 tests/test_wifi_internet.py
 python3 tests/test_esp_tls_connect.py
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g -Imain \
@@ -60,6 +61,13 @@ python3 tests/test_esp_tls_connect.py
     -fsanitize=address,undefined -g -Itests/pomodoro_mocks -Imain -Imain/fonts \
     tests/test_pomodoro_app.cc "$test_dir/pomodoro-core.o" -o "$test_dir/pomodoro-app"
 "$test_dir/pomodoro-app"
+"${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Itests/pomodoro_mocks -Imain \
+    tests/test_authenticator_app.cc -o "$test_dir/authenticator-app"
+"$test_dir/authenticator-app"
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -pthread -Itests/authenticator_mocks -Imain \
+    tests/test_authenticator.cc main/apps/authenticator/authenticator_core.cc \
+    main/apps/authenticator/authenticator_store.cc main/apps/reminders/reminder_core.cc -o "$test_dir/authenticator"
+"$test_dir/authenticator"
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -Imain \
     tests/test_wifi_keyboard.cc -o "$test_dir/wifi-keyboard"
 "$test_dir/wifi-keyboard"
@@ -73,6 +81,7 @@ python3 tests/test_esp_tls_connect.py
     tests/test_captive_setup.cc -o "$test_dir/captive-setup"
 "$test_dir/captive-setup"
 node tests/test_profile_page.js
+python3 tests/test_authenticator_http.py
 node tests/test_portrait_pixels.js
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g \
     -Imain tests/test_portrait_styles.c main/ui/ui_portrait.c -o "$test_dir/portrait-styles"

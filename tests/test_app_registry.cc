@@ -25,7 +25,8 @@ static passport_app_t app(passport_app_id_t id){passport_app_t a{};a.id=id;a.nam
 const passport_app_t g_radio_app=app(APP_ID_RADIO),g_voice_app=app(APP_ID_VOICE),g_xiaozhi_app=app(APP_ID_XIAOZHI),
  g_wifi_app=app(APP_ID_WIFI),g_settings_app=app(APP_ID_SETTINGS),g_home_app=app(APP_ID_HOME),g_game_app=app(APP_ID_GAME),
  g_tetris_app=app(APP_ID_TETRIS),g_stopwatch_app=app(APP_ID_STOPWATCH),g_sound_jump_app=app(APP_ID_SOUND_JUMP),g_pomodoro_app=app(APP_ID_POMODORO),
- g_netease_app=app(APP_ID_NETEASE),g_reminders_app=app(APP_ID_REMINDERS),g_lists_app=app(APP_ID_LISTS),g_podcast_app=app(APP_ID_PODCAST),g_audiobook_app=app(APP_ID_AUDIOBOOK);
+ g_netease_app=app(APP_ID_NETEASE),g_reminders_app=app(APP_ID_REMINDERS),g_lists_app=app(APP_ID_LISTS),g_podcast_app=app(APP_ID_PODCAST),g_audiobook_app=app(APP_ID_AUDIOBOOK),
+ g_authenticator_app=app(APP_ID_AUTHENTICATOR);
 static bool mock_reminder_active=false;
 namespace reminders {
  bool alarm_active(){return mock_reminder_active;}
@@ -49,6 +50,7 @@ void system_overlay_hide(){overlay_text[0]=0;}
 int main(){
  constexpr auto retired_id=static_cast<passport_app_id_t>(11);
  static_assert(APP_ID_POMODORO==12);
+ assert(app_registry_get_by_id(APP_ID_AUTHENTICATOR)==&g_authenticator_app);
  assert(!app_registry_get_by_id(retired_id));
  // Audio/network sessions retain fast polling with the display off.
  for(int id=0;id<APP_ID_COUNT;++id){

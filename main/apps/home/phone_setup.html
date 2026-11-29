@@ -93,6 +93,17 @@ input::file-selector-button{min-height:34px;border:0;background:var(--green);col
 <header class="brand"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="#1f5c3f" d="M3 1h10v1h1v12h-1v1H3v-1H2V2h1z"/><path fill="#e6efe6" d="M5 4h6v1h1v4h-1v1H5V9H4V5h1z"/><path fill="#1f5c3f" d="M6 6h1v1H6zm3 0h1v1H9zM5 12h6v1H5z"/></svg>AI 护照
 <ol class="steps" aria-label="设置进度"><li id="progress1" aria-current="step">1 连接网络</li><li id="progress2">2 个人资料</li><li id="progress3">3 完成</li></ol></header>
 
+<div id="authenticatorSection" class="group">
+<details><summary>2FA 验证器</summary>
+<p id="authenticatorNotice" class="detail-body help" role="status">正在检查热点连接…</p>
+<form id="authenticatorForm" class="detail-body" method="post" autocomplete="off" hidden>
+<div class="field"><label for="authenticatorName">账号名称</label><input id="authenticatorName" type="text" maxlength="48" required autocapitalize="off" spellcheck="false" placeholder="例如 GitHub 个人账号"></div>
+<div class="field"><label for="authenticatorSecret">设置密钥</label><input id="authenticatorSecret" type="password" required autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="authenticatorHelp"><p id="authenticatorHelp" class="help">粘贴网站提供的验证器设置密钥，可包含分组空格。</p></div>
+<button id="authenticatorSave" class="secondary" type="submit">保存到 Passport</button>
+<p id="authenticatorStatus" class="status" role="status" aria-live="polite"></p>
+</form></details>
+</div>
+
 <section id="step1" aria-labelledby="title1">
 <h1 id="title1" tabindex="-1">连接 Wi-Fi</h1>
 <p class="intro">仅支持 2.4 GHz · iPhone 热点请开启“最大兼容性”</p>
@@ -221,6 +232,9 @@ async function api(path,body){
   const errors={
    unauthorized:'设置页面已失效，请刷新后重试。',saved_not_found:'附近暂未发现可用的已保存网络。请选择指定网络重试，或只修改个人资料。',
    network_required:'请先连接 Wi-Fi，再完成设置。',busy:'正在处理连接，请稍等。',credentials:'请检查网络名称与密码长度。',
+   authenticator_window:'请重新打开设备的手机设置，只用这部手机连接屏幕上的加密热点，再刷新页面。',authenticator_name:'请输入 1 到 48 字节的账号名称。',
+   authenticator_secret:'设置密钥格式无效，请重新复制网站提供的 Base32 密钥。',authenticator_duplicate:'设备已有同名账号，请换一个名称。',
+   authenticator_full:'设备已达到 12 个验证器账号的上限。',authenticator_store:'账号未能保存，请检查设备上的验证器状态后重试。',
    storage_full:'设备存储空间不足，请先移除不需要的图片并保存，再添加新图片。',card_image:'图片格式不符合要求，请重新选择并压缩。',card_order:'图片列表未能保存，请重试。',
    avatar_size:'头像数据长度不匹配，请刷新设置页并重新选择图片。',avatar_recv:'头像传输中断，请保持连接设备热点后重试。',
    avatar_store:j.code==='ESP_ERR_NO_MEM'?'设备内存不足，头像未保存，请稍后重试。':'头像未能写入设备，原头像已保留。请重试；若持续失败，请反馈此提示。'
@@ -230,7 +244,41 @@ async function api(path,body){
  }
  return j;
 }
-function step(n){page=n;if(n!==1)clearTimeout(scanTimer);for(let i=1;i<=3;i++){ $('step'+i).hidden=i!==n;const p=$('progress'+i);if(i===n)p.setAttribute('aria-current','step');else p.removeAttribute('aria-current');p.classList.toggle('done',i<n)}$('title'+n).focus({preventScroll:true});window.scrollTo(0,0)}
+let authenticatorAvailable=false;
+function updateAuthenticator(state){
+ authenticatorAvailable=state.authenticator===true&&!state.finishing;
+ $('authenticatorSection').hidden=!!state.finishing||page===3;
+ $('authenticatorForm').hidden=!authenticatorAvailable;
+ $('authenticatorNotice').hidden=authenticatorAvailable;
+ if(!authenticatorAvailable){
+  $('authenticatorNotice').textContent='请重新打开设备的手机设置，只用这部手机连接屏幕上的加密热点，再刷新页面。';
+  $('authenticatorSecret').value='';
+ }
+ return state;
+}
+$('authenticatorForm').onsubmit=async event=>{
+ event.preventDefault();
+ const button=$('authenticatorSave'),name=$('authenticatorName').value.trim(),field=$('authenticatorSecret');
+ if(button.disabled||!authenticatorAvailable||page===3)return;
+ if(!name||bytes(name)>48){say('authenticatorStatus','请输入 1 到 48 字节的账号名称。',true);return}
+ const secret=field.value.trim();
+ if(!secret||secret.length>160||!/^[a-z2-7 =]+$/i.test(secret)){
+  say('authenticatorStatus','请粘贴网站提供的 Base32 设置密钥。',true);return;
+ }
+ button.disabled=true;
+ $('authenticatorName').disabled=field.disabled=true;
+ say('authenticatorStatus','正在保存…');
+ try{
+  updateAuthenticator(await api('/api/setup'));
+  if(!authenticatorAvailable||page===3)return;
+  await api('/api/authenticator',{name,secret,epoch:Math.floor(Date.now()/1000),tz_minutes:-new Date().getTimezoneOffset()});
+  field.value='';$('authenticatorName').value='';
+  say('authenticatorStatus','已保存「'+name+'」。打开 Passport 的验证器即可查看验证码。');
+ }catch(error){say('authenticatorStatus',error.code?error.message:'未收到设备确认，请检查热点连接，再用原账号名称重试。',true)}
+ finally{button.disabled=false;$('authenticatorName').disabled=field.disabled=false}
+};
+window.addEventListener('pagehide',()=>{$('authenticatorSecret').value=''});
+function step(n){page=n;$('authenticatorSection').hidden=n===3;if(n===3)$('authenticatorSecret').value='';if(n!==1)clearTimeout(scanTimer);for(let i=1;i<=3;i++){ $('step'+i).hidden=i!==n;const p=$('progress'+i);if(i===n)p.setAttribute('aria-current','step');else p.removeAttribute('aria-current');p.classList.toggle('done',i<n)}$('title'+n).focus({preventScroll:true});window.scrollTo(0,0)}
 function lockNetwork(lock){busy=lock;if(lock)clearTimeout(scanTimer);for(const id of ['connect','reuse','keepSaved','refresh','network','savedNetwork','ssid','password','manualToggle'])$(id).disabled=lock;$('network').disabled=lock||manual;$('connect').textContent=lock?'正在连接…':'连接并继续'}
 function networkReady(text){verified=true;lockNetwork(false);$('password').value='';$('connectionSummary').textContent=text;step(2)}
 async function scan(reset=true){
@@ -518,7 +566,7 @@ async function shareBlob(){
 }
 async function save(){if(imageLoading||cardBusy){say('saveStatus','图片还在读取，请稍等。',true);return}if(!verified&&!hasSaved){step(1);say('networkStatus','请先连接 Wi-Fi。',true);return}let selected;try{selected=selectedCityProfile()}catch(e){say('saveStatus',e.message,true);return}const profile={name:$('name').value,signature:$('sig').value,address:loadedProfile.address||'',...selected};for(const [key,max] of [['name',31],['signature',95],['address',127],['city',47],['region',31],['radio_city',47],['lat',15],['lon',15]])if(bytes(profile[key])>max){say('saveStatus','有一项内容过长，请缩短后再保存。',true);return}$('save').disabled=true;$('back').disabled=true;try{renderCards();say('saveStatus','正在保存个人资料…');await api('/api/profile',profile);if(portrait){say('saveStatus','正在保存人像…');await api('/api/avatar',portraitPacked())}await saveCards();say('saveStatus','正在完成设置…');await api('/api/finish',{});$('doneName').textContent=profile.name||'AI 护照';$('doneSummary').textContent='个人资料'+(portrait?'、人像':'')+(cards.length?'、'+cards.length+' 张彩色名片':'')+'已保存';step(3)}catch(e){say('saveStatus',e.message+' 尚未完成的内容可再次保存。',true)}finally{$('save').disabled=false;$('back').disabled=false;renderCards()}}
 $('save').onclick=()=>{cancelLocation();return save()};
-async function load(){try{const [profile,state]=await Promise.all([api('/api/profile'),api('/api/setup')]);await loadCities();for(const [id,key] of [['name','name'],['sig','signature']])$(id).value=profile[key]||'';if(Array.isArray(profile.portrait_palette)&&profile.portrait_palette.length===4)portraitPalette=profile.portrait_palette;if(Array.isArray(profile.portrait_styles)){portraitStyles=profile.portrait_styles.filter(style=>style&&Number.isInteger(style.id)&&style.id>=0&&style.id<16&&typeof style.label==='string'&&style.label&&Array.isArray(style.palette)&&style.palette.length===4&&style.palette.every(Number.isInteger))}renderPortraitStyles();setPortraitStyle(portraitStyle);restoreCity(profile);$('avatarState').textContent=profile.avatar?'已有，可替换':'可稍后上传';await loadCards();hasSaved=state.saved_network;$('reuse').hidden=!hasSaved;$('keepSaved').hidden=!hasSaved;$('savedField').hidden=!hasSaved;const selected=$('savedNetwork').value;$('savedNetwork').replaceChildren(new Option('自动选择附近已保存的网络',''));for(const name of state.saved_networks||[])$('savedNetwork').add(new Option(name,name));if((state.saved_networks||[]).includes(selected))$('savedNetwork').value=selected;$('connect').disabled=false;say('networkStatus','');if(state.finishing){step(3);return}if(state.state==='connected')networkReady('已连接 '+state.ssid);else if(state.state==='connecting'){lockNetwork(true);polls=0;pollTimer=setTimeout(poll,1000)}await scan()}catch(e){say('networkStatus','无法读取设备。请确认手机已连接设备热点，然后刷新页面。',true)}}
+async function load(){try{const [profile,state]=await Promise.all([api('/api/profile'),api('/api/setup').then(updateAuthenticator)]);await loadCities();for(const [id,key] of [['name','name'],['sig','signature']])$(id).value=profile[key]||'';if(Array.isArray(profile.portrait_palette)&&profile.portrait_palette.length===4)portraitPalette=profile.portrait_palette;if(Array.isArray(profile.portrait_styles)){portraitStyles=profile.portrait_styles.filter(style=>style&&Number.isInteger(style.id)&&style.id>=0&&style.id<16&&typeof style.label==='string'&&style.label&&Array.isArray(style.palette)&&style.palette.length===4&&style.palette.every(Number.isInteger))}renderPortraitStyles();setPortraitStyle(portraitStyle);restoreCity(profile);$('avatarState').textContent=profile.avatar?'已有，可替换':'可稍后上传';await loadCards();hasSaved=state.saved_network;$('reuse').hidden=!hasSaved;$('keepSaved').hidden=!hasSaved;$('savedField').hidden=!hasSaved;const selected=$('savedNetwork').value;$('savedNetwork').replaceChildren(new Option('自动选择附近已保存的网络',''));for(const name of state.saved_networks||[])$('savedNetwork').add(new Option(name,name));if((state.saved_networks||[]).includes(selected))$('savedNetwork').value=selected;$('connect').disabled=false;say('networkStatus','');if(state.finishing){step(3);return}if(state.state==='connected')networkReady('已连接 '+state.ssid);else if(state.state==='connecting'){lockNetwork(true);polls=0;pollTimer=setTimeout(poll,1000)}await scan()}catch(e){say('networkStatus','无法读取设备。请确认手机已连接设备热点，然后刷新页面。',true)}}
 $('copyVoiceTutorial').onclick=async()=>{
  const link=$('voiceTutorialLink'),url='https://github.com/manchunx7-bit/passport-os';
  let copied=false;

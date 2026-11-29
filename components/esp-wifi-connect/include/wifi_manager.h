@@ -99,7 +99,10 @@ public:
 
     // ==================== Config AP Mode ====================
     
-    void StartConfigAp(bool external_portal = false, bool device_only = false);
+    // Request a fresh WPA2 password for display on the device by supplying session_password.
+    void StartConfigAp(bool external_portal = false, bool device_only = false,
+                       std::string *session_password = nullptr);
+    bool IsProtectedApClient(int socket_fd) const;
     void StopConfigAp();   // Non-blocking
     
     bool IsConfigMode() const;

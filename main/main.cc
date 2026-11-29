@@ -308,7 +308,11 @@ static void handle_serial_command(int c) {
         // 整个过程 ~1s，期间其它任务的 LVGL 操作会排队。
         ESP_LOGI(TAG, "[SerialCmd] screenshot requested");
         if (bsp_lvgl_lock(pdMS_TO_TICKS(2000))) {
-            ui_capture_dump_hex();
+            const auto active = app_registry_get_active();
+            if (active != APP_ID_AUTHENTICATOR && active != APP_ID_WIFI)
+                ui_capture_dump_hex();
+            else
+                ESP_LOGI(TAG, "[SerialCmd] private screen");
             bsp_lvgl_unlock();
         } else {
             ESP_LOGW(TAG, "[SerialCmd] screenshot aborted: LVGL lock busy");
