@@ -90,12 +90,12 @@ bool radio_player_replace_stations_resuming(const RadioStation*,size_t){installs
 checks = r'''
 int main(){
  using namespace audio_workspace;
- assert(acquire(Owner::Muse));assert(!radio_player_init());assert(release(Owner::Muse));
+ assert(acquire(Owner::Xiaozhi));assert(!radio_player_init());assert(release(Owner::Xiaozhi));
  step=fail_at=0;assert(radio_player_init());unsigned steps=step;
  assert(s_stations==(RadioStation*)radio::stations() && sizeof(RadioStation)*kMaxStations==4180);
  assert(!strcmp(s_stations[0].name,"test"));stopped=false;
  assert(!radio_player_deinit(20) && owner==Owner::Radio && s_stations && audio_live);
- assert(!acquire(Owner::Muse) && !radio_player_init());stopped=true;
+ assert(!acquire(Owner::Xiaozhi) && !radio_player_init());stopped=true;
  assert(radio_player_deinit(20) && owner==Owner::None && !s_stations && !sync_live && !decoder_live);
  assert(radio_player_deinit(0));
  for(unsigned f=1;f<=steps;f++){

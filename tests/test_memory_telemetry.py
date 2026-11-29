@@ -32,7 +32,7 @@ static int heap_caps_register_failed_alloc_callback(void (*cb)(size_t,uint32_t,c
 '''
 checks = r'''
 int main(void){
- bsp_memory_init();assert(hook);bsp_memory_phase("muse.record");
+ bsp_memory_init();assert(hook);bsp_memory_phase("xiaozhi.listen");
  int empty_logs=logs,empty_walks=walks;
  bsp_memory_dump_recent_failures();assert(logs==empty_logs&&walks==empty_walks);
  total=21000;largest=12000;dma=19000;bsp_memory_sample();
@@ -42,7 +42,7 @@ int main(void){
  for(unsigned i=1;i<=9;i++)hook(i*1024,3,"malloc");
  assert(logs==before_logs&&walks==before_walks&&s_failed==9);
  bsp_memory_dump();assert(logs-before_logs==5 && s_reported==9);
- assert(strstr(last,"seq=9") && strstr(last,"bytes=9216") && strstr(last,"muse.record"));
+ assert(strstr(last,"seq=9") && strstr(last,"bytes=9216") && strstr(last,"xiaozhi.listen"));
  before_logs=logs;bsp_memory_dump();assert(logs-before_logs==1);
  before_logs=logs;before_walks=walks;
  bsp_memory_dump_recent_failures();assert(logs-before_logs==4 && walks==before_walks && s_reported==9);

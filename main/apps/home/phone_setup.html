@@ -28,7 +28,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--green);background:#ff
 input::placeholder,textarea::placeholder{color:#9ca39c}textarea{resize:vertical}
 select{padding-right:36px;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2368707a' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px}.row label{margin:0}
-.pair{display:grid;grid-template-columns:2fr 3fr;gap:8px}.pair.even{grid-template-columns:1fr 1fr}.pair.proxy{grid-template-columns:minmax(0,1fr) 84px}.pair.proxy input{min-width:0}.proxy-settings{padding-top:2px}.stack>*+*{margin-top:7px}
+.pair{display:grid;grid-template-columns:2fr 3fr;gap:8px}.pair.even{grid-template-columns:1fr 1fr}.stack>*+*{margin-top:7px}
 button{font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}button:disabled{cursor:default;opacity:.52}
 .primary,.secondary{display:block;width:100%;min-height:46px;padding:10px 16px;border:0;border-radius:12px;font-weight:650;font-size:15px}
 .primary{background:var(--green);color:#fff;box-shadow:0 4px 12px rgba(22,101,73,.18)}.primary:active{background:var(--green-dark)}
@@ -82,7 +82,6 @@ input::file-selector-button{min-height:34px;border:0;background:var(--green);col
 .check{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:500;font-size:13px;margin:0;padding-top:6px;border-top:1px solid var(--line);min-height:30px;cursor:pointer}.check input{width:17px;height:17px;margin:0;accent-color:var(--green)}
 @media(max-width:340px){.crop-stage{padding:9px 6px}.crop-layout{gap:8px}}
 #sharec{display:block;width:150px;height:200px;margin:0 auto;border-radius:8px;background:#fff;border:1px solid var(--line)}
-.saved{font-size:12.5px;color:var(--muted)}
 .card-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.card-thumb{width:54px;height:72px;object-fit:contain;background:var(--field);border-radius:6px;flex-shrink:0}.card-meta{flex:1;min-width:0}.card-meta p{margin:0 0 6px;font-size:13px;color:var(--muted)}.card-actions{display:flex;flex-wrap:wrap;gap:6px}.card-actions button{min-height:34px;padding:4px 10px;font-size:13px;border:0;border-radius:8px;background:var(--field);color:var(--ink)}.card-actions .remove{color:var(--error)}.card-empty{color:var(--muted);font-size:13px}
 .success-mark{width:64px;height:64px;color:var(--green);margin:40px 0 0}
 .recap strong{display:block;font-size:20px;font-weight:650;overflow-wrap:anywhere}.recap span{color:var(--muted);font-size:14px}
@@ -160,14 +159,6 @@ input::file-selector-button{min-height:34px;border:0;background:var(--green);col
 <input id="voiceTutorialLink" aria-label="教程链接" readonly hidden value="https://github.com/manchunx7-bit/passport-os">
 <p id="voiceCopyStatus" class="status" role="status" aria-live="polite"></p>
 </div></details>
-
-<details id="museSection"><summary><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A1.5 1.5 0 0 1 4 14.5z"/><path d="M12 6.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="currentColor" stroke="none"/></svg></span>Muse 助手<small id="museState">可选配置</small></summary><div class="detail-body">
-<p class="help">需要 Muse 账号和 SDK Token（在 gadgets.muse.ai 申请）。保存后，在手机 Muse 中添加设备。<a href="https://github.com/manchunx7-bit/ai-passport-muse" target="_blank" rel="noopener noreferrer">查看教程</a></p>
-<p id="museSaved" class="saved" role="status">正在读取设备中的 Muse 配置…</p>
-<div><label for="museToken">SDK Token</label><input id="museToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="63" placeholder="mgst_…" aria-describedby="museSaved" disabled></div>
-<div class="proxy-settings"><p class="field-title">电脑代理（可选）</p><div class="pair proxy"><div><label for="museProxyHost">电脑 IP</label><input id="museProxyHost" inputmode="decimal" autocomplete="off" maxlength="15" placeholder="192.168.1.20" aria-label="电脑代理 IP"></div><div><label for="museProxyPort">端口</label><input id="museProxyPort" type="number" min="1" max="65535" inputmode="numeric" placeholder="7897" aria-label="代理端口"></div></div><p class="help">清空 IP 后保存即切回直连</p></div>
-<button id="useSavedMuse" type="button" class="secondary" hidden>使用已保存配置</button><button id="retryMuse" type="button" class="text-button" hidden>重新读取配置</button>
-<button id="saveMuse" type="button" class="secondary" disabled>保存 Muse 配置</button><p id="museStatus" class="status" role="status" aria-live="polite"></p></div></details>
 </div>
 
 <div id="saveStatus" class="status" role="status" aria-live="polite"></div>
@@ -279,55 +270,6 @@ $('showPassword').onclick=()=>{const visible=$('password').type==='password';$('
 async function poll(){polls++;try{const state=await api('/api/setup');if(state.finishing){step(3);return}if(state.state==='connected'){networkReady('已连接 '+state.ssid);return}if(state.state==='failed'){lockNetwork(false);say('networkStatus','连接未成功。请检查密码、路由器是否开启，以及是否为 2.4 GHz 网络，然后重试。',true);return}say('networkStatus','正在连接'+(state.ssid?' '+state.ssid:' Wi-Fi')+'，请保持连接设备热点。')}catch(e){say('networkStatus','连接过程中热点可能短暂断开。请重新连接设备热点，此页面会继续检查。',true)}if(polls<180)pollTimer=setTimeout(poll,1500);else{lockNetwork(false);say('networkStatus','暂时联系不到设备。请连接设备热点后刷新页面，查看连接结果。',true)}}
 async function connect(saved=false){const ssid=manual?$('ssid').value:$('network').value,password=$('password').value;if(!saved){if(!ssid||bytes(ssid)>32){say('networkStatus','请选择 Wi-Fi，或输入不超过 32 字节的网络名称。',true);return}const n=bytes(password);if(n!==0&&(n<8||n>63)&&!/^[0-9a-fA-F]{64}$/.test(password)){say('networkStatus','Wi-Fi 密码通常为 8–63 字节，请检查后重试。',true);return}}clearTimeout(pollTimer);polls=0;verified=false;lockNetwork(true);say('networkStatus','正在连接，稍后会自动进入个人资料。');try{await api('/api/connect',{...(saved?{saved:true,ssid:$('savedNetwork').value}:{ssid,password}),epoch:Math.floor(Date.now()/1000),tz_minutes:-new Date().getTimezoneOffset()});}catch(e){if(e.code&&e.code!=='busy'){lockNetwork(false);say('networkStatus',e.message,true);return}say('networkStatus','正在确认设备是否已收到请求，请保持热点连接。')}pollTimer=setTimeout(poll,1000)}
 $('connect').onclick=()=>connect();$('reuse').onclick=()=>connect(true);$('keepSaved').onclick=()=>{$('connectionSummary').textContent='仅修改资料，完成后自动重连已保存网络';step(2)};$('back').onclick=()=>step(1);
-let museConfigured=false,musePaired=false,museSaving=false,museLoaded=false,museLoading=null,museProxyEdited=false;
-let savedMuseHost='',savedMusePort=0;
-function lockMuse(){for(const id of ['saveMuse','useSavedMuse','retryMuse','museToken','museProxyHost','museProxyPort'])$(id).disabled=museSaving||!!museLoading}
-function applyMuseConfig(m,restore=false){
- if(typeof m.token_set!=='boolean'||typeof m.paired!=='boolean'||typeof m.proxy_host!=='string'||!Number.isInteger(m.proxy_port))throw new Error('invalid Muse configuration');
- museConfigured=m.token_set;musePaired=m.paired;savedMuseHost=m.proxy_host;savedMusePort=m.proxy_port;museLoaded=true;
- $('museState').textContent=musePaired?'已配对':museConfigured?'已保存，待配对':'可选配置';
- $('museSaved').textContent=(museConfigured?'Token 已保存，无需重新填写':'尚未保存 Token')+' · '+(savedMuseHost?'电脑代理 '+savedMuseHost+':'+savedMusePort:'直连，不使用电脑代理');
- $('museToken').placeholder=museConfigured?'已保存，留空沿用；填写新 Token 可更换':'mgst_…';
- $('useSavedMuse').hidden=!museConfigured;$('retryMuse').hidden=true;
- if(restore||!museProxyEdited){$('museProxyHost').value=savedMuseHost;$('museProxyPort').value=savedMusePort||'';museProxyEdited=false}
-}
-for(const id of ['museProxyHost','museProxyPort'])$(id).oninput=()=>{museProxyEdited=true};
-function pendingMuseConfig(){
- const host=$('museProxyHost').value.trim(),port=host?Number($('museProxyPort').value):0;
- return !!$('museToken').value.trim() || (museLoaded && (host!==savedMuseHost || port!==savedMusePort)) || (!museLoaded && !!host);
-}
-async function saveMuseConfig(onlyPending=false){
- if(museSaving)throw new Error('Muse 配置正在保存，请稍等后再完成设置。');
- if(onlyPending&&!pendingMuseConfig())return;
- if(museLoading)await museLoading;
- if(!museLoaded&&!await loadMuse())throw new Error('请先重新读取已保存的 Muse 配置，再保存。');
- if(museSaving)throw new Error('Muse 配置正在保存，请稍等后再完成设置。');
- const token=$('museToken').value.trim(),host=$('museProxyHost').value.trim(),port=host?Number($('museProxyPort').value):0;
- if(token&&!/^mgst_[!-~]{7,58}$/.test(token))throw new Error('请填写官方发放的 mgst_ 开头 SDK Token。');
- if(!token&&!museConfigured)throw new Error('首次使用 Muse 请填写 SDK Token。');
- if(host&&(!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(host)||host.split('.').some(n=>Number(n)>255)||Number(host.split('.')[0])===127||Number(host.split('.')[0])===0||Number(host.split('.')[0])>=224||Number(host.split('.').at(-1))===255||!Number.isInteger(port)||port<1||port>65535))throw new Error('请填写电脑局域网 IPv4 地址和有效端口。');
- museSaving=true;lockMuse();
- try{
-  const config={proxy_host:host,proxy_port:port};if(token)config.sdk_token=token;
-  const m=await api('/api/muse',config);applyMuseConfig(m,true);$('museToken').value='';
-  say('museStatus',musePaired?'已保存。重新进入设备 Muse，按确定键重试连接。':'已保存。完成本页设置后，在手机 Muse 添加设备。');
- }finally{museSaving=false;lockMuse()}
-}
-$('saveMuse').onclick=async()=>{try{await saveMuseConfig()}catch(e){say('museStatus',e.code==='muse_active'?'请先退出设备上的 Muse 应用，再保存配置。':e.message,true)}};
-function loadMuse(restore=false){
- if(museSaving)return Promise.resolve(false);
- if(museLoading)return museLoading;
- museLoading=(async()=>{try{
-  const m=await api('/api/muse');applyMuseConfig(m,restore);if(restore)$('museToken').value='';
-  say('museStatus',restore?'已恢复设备中保存的配置，无需重新输入 Token。':'');return true;
- }catch(e){
-  if(!museLoaded){$('museState').textContent='待读取';$('museSaved').textContent='尚未读取到设备配置，请重试。'}
-  $('retryMuse').hidden=false;say('museStatus','读取失败，设备中已保存的配置不会被清除。请重新读取。',true);return false;
- }finally{museLoading=null;lockMuse()}})();
- lockMuse();return museLoading;
-}
-$('retryMuse').onclick=()=>loadMuse();$('useSavedMuse').onclick=()=>loadMuse(true);
-$('museSection').ontoggle=()=>{if($('museSection').open&&!museLoaded)return loadMuse()};
 
 // Portrait cropping happens on the phone, preserving the device's small memory budget.
 const VP={w:144,h:207},PORTRAIT={w:96,h:138};let portraitPalette=[0x03120b,0x3a5b45,0x719c80,0xa8edbb],portraitStyles=[],portraitStyleInputs=[];let zoom=1,ox=0,oy=0,base=1,portrait=null,portraitSource=null,portraitSourceScale=1,portraitSampleCanvas=null,portraitSampleCtx=null,previewTimer=null,shareImg=null,imageLoading=0,portraitStyle=0,portraitSampleCache=null,portraitPreparedCache=null;
@@ -574,7 +516,7 @@ async function shareBlob(){
  }
  throw new Error('名片图片过于复杂，压缩后仍较大，请换一张图片。');
 }
-async function save(){if(imageLoading||cardBusy){say('saveStatus','图片还在读取，请稍等。',true);return}if(!verified&&!hasSaved){step(1);say('networkStatus','请先连接 Wi-Fi。',true);return}let selected;try{selected=selectedCityProfile()}catch(e){say('saveStatus',e.message,true);return}const profile={name:$('name').value,signature:$('sig').value,address:loadedProfile.address||'',...selected};for(const [key,max] of [['name',31],['signature',95],['address',127],['city',47],['region',31],['radio_city',47],['lat',15],['lon',15]])if(bytes(profile[key])>max){say('saveStatus','有一项内容过长，请缩短后再保存。',true);return}$('save').disabled=true;$('back').disabled=true;try{renderCards();if(pendingMuseConfig()){say('saveStatus','正在保存 Muse 配置…');await saveMuseConfig(true)}say('saveStatus','正在保存个人资料…');await api('/api/profile',profile);if(portrait){say('saveStatus','正在保存人像…');await api('/api/avatar',portraitPacked())}await saveCards();say('saveStatus','正在完成设置…');await api('/api/finish',{});$('doneName').textContent=profile.name||'AI 护照';$('doneSummary').textContent='个人资料'+(portrait?'、人像':'')+(cards.length?'、'+cards.length+' 张彩色名片':'')+'已保存';step(3)}catch(e){say('saveStatus',e.message+' 尚未完成的内容可再次保存。',true)}finally{$('save').disabled=false;$('back').disabled=false;renderCards()}}
+async function save(){if(imageLoading||cardBusy){say('saveStatus','图片还在读取，请稍等。',true);return}if(!verified&&!hasSaved){step(1);say('networkStatus','请先连接 Wi-Fi。',true);return}let selected;try{selected=selectedCityProfile()}catch(e){say('saveStatus',e.message,true);return}const profile={name:$('name').value,signature:$('sig').value,address:loadedProfile.address||'',...selected};for(const [key,max] of [['name',31],['signature',95],['address',127],['city',47],['region',31],['radio_city',47],['lat',15],['lon',15]])if(bytes(profile[key])>max){say('saveStatus','有一项内容过长，请缩短后再保存。',true);return}$('save').disabled=true;$('back').disabled=true;try{renderCards();say('saveStatus','正在保存个人资料…');await api('/api/profile',profile);if(portrait){say('saveStatus','正在保存人像…');await api('/api/avatar',portraitPacked())}await saveCards();say('saveStatus','正在完成设置…');await api('/api/finish',{});$('doneName').textContent=profile.name||'AI 护照';$('doneSummary').textContent='个人资料'+(portrait?'、人像':'')+(cards.length?'、'+cards.length+' 张彩色名片':'')+'已保存';step(3)}catch(e){say('saveStatus',e.message+' 尚未完成的内容可再次保存。',true)}finally{$('save').disabled=false;$('back').disabled=false;renderCards()}}
 $('save').onclick=()=>{cancelLocation();return save()};
 async function load(){try{const [profile,state]=await Promise.all([api('/api/profile'),api('/api/setup')]);await loadCities();for(const [id,key] of [['name','name'],['sig','signature']])$(id).value=profile[key]||'';if(Array.isArray(profile.portrait_palette)&&profile.portrait_palette.length===4)portraitPalette=profile.portrait_palette;if(Array.isArray(profile.portrait_styles)){portraitStyles=profile.portrait_styles.filter(style=>style&&Number.isInteger(style.id)&&style.id>=0&&style.id<16&&typeof style.label==='string'&&style.label&&Array.isArray(style.palette)&&style.palette.length===4&&style.palette.every(Number.isInteger))}renderPortraitStyles();setPortraitStyle(portraitStyle);restoreCity(profile);$('avatarState').textContent=profile.avatar?'已有，可替换':'可稍后上传';await loadCards();hasSaved=state.saved_network;$('reuse').hidden=!hasSaved;$('keepSaved').hidden=!hasSaved;$('savedField').hidden=!hasSaved;const selected=$('savedNetwork').value;$('savedNetwork').replaceChildren(new Option('自动选择附近已保存的网络',''));for(const name of state.saved_networks||[])$('savedNetwork').add(new Option(name,name));if((state.saved_networks||[]).includes(selected))$('savedNetwork').value=selected;$('connect').disabled=false;say('networkStatus','');if(state.finishing){step(3);return}if(state.state==='connected')networkReady('已连接 '+state.ssid);else if(state.state==='connecting'){lockNetwork(true);polls=0;pollTimer=setTimeout(poll,1000)}await scan()}catch(e){say('networkStatus','无法读取设备。请确认手机已连接设备热点，然后刷新页面。',true)}}
 $('copyVoiceTutorial').onclick=async()=>{
@@ -589,5 +531,5 @@ $('copyVoiceTutorial').onclick=async()=>{
  say('voiceCopyStatus',copied?'教程链接已复制，请在电脑打开。':'请长按链接复制，再在电脑打开。');
  if(!copied){link.focus();link.select();link.setSelectionRange(0,url.length)}
 };
-load().finally(()=>loadMuse());
+load();
 </script></body></html>

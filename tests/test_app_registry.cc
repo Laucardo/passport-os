@@ -24,7 +24,7 @@ static bool music_back(){++music_back_calls;if(music_page==netease::Page::Lists)
 static passport_app_t app(passport_app_id_t id){passport_app_t a{};a.id=id;a.name="test";a.start=start;a.stop=stop;a.on_key=key;a.prepare_stop=prepare;if(id==APP_ID_NETEASE)a.on_back=music_back;return a;}
 const passport_app_t g_radio_app=app(APP_ID_RADIO),g_voice_app=app(APP_ID_VOICE),g_xiaozhi_app=app(APP_ID_XIAOZHI),
  g_wifi_app=app(APP_ID_WIFI),g_settings_app=app(APP_ID_SETTINGS),g_home_app=app(APP_ID_HOME),g_game_app=app(APP_ID_GAME),
- g_tetris_app=app(APP_ID_TETRIS),g_stopwatch_app=app(APP_ID_STOPWATCH),g_sound_jump_app=app(APP_ID_SOUND_JUMP),g_muse_app=app(APP_ID_MUSE),g_pomodoro_app=app(APP_ID_POMODORO),
+ g_tetris_app=app(APP_ID_TETRIS),g_stopwatch_app=app(APP_ID_STOPWATCH),g_sound_jump_app=app(APP_ID_SOUND_JUMP),g_pomodoro_app=app(APP_ID_POMODORO),
  g_netease_app=app(APP_ID_NETEASE),g_reminders_app=app(APP_ID_REMINDERS),g_lists_app=app(APP_ID_LISTS),g_podcast_app=app(APP_ID_PODCAST),g_audiobook_app=app(APP_ID_AUDIOBOOK);
 static bool mock_reminder_active=false;
 namespace reminders {
@@ -47,12 +47,15 @@ static char overlay_text[64];
 void system_overlay_show(const char *text,uint32_t){std::snprintf(overlay_text,sizeof(overlay_text),"%s",text);}
 void system_overlay_hide(){overlay_text[0]=0;}
 int main(){
+ constexpr auto retired_id=static_cast<passport_app_id_t>(11);
+ static_assert(APP_ID_POMODORO==12);
+ assert(!app_registry_get_by_id(retired_id));
  // Audio/network sessions retain fast polling with the display off.
  for(int id=0;id<APP_ID_COUNT;++id){
   s_active_id.store(static_cast<passport_app_id_t>(id));
   s_screen_on.store(true);assert(!app_registry_background_idle());
   s_screen_on.store(false);
-  const bool streaming=id==APP_ID_RADIO||id==APP_ID_PODCAST||id==APP_ID_AUDIOBOOK||id==APP_ID_NETEASE||id==APP_ID_VOICE||id==APP_ID_XIAOZHI||id==APP_ID_MUSE;
+  const bool streaming=id==APP_ID_RADIO||id==APP_ID_PODCAST||id==APP_ID_AUDIOBOOK||id==APP_ID_NETEASE||id==APP_ID_VOICE||id==APP_ID_XIAOZHI;
   assert(app_registry_background_idle()==!streaming);
  }
  s_active_id.store(APP_ID_LAUNCHER);s_screen_on.store(true);
@@ -66,6 +69,7 @@ int main(){
  app_registry_dispatch_key(BSP_BTN_UP,BTN_EVT_CLICK,0);assert(keys==0);
  // Latest request wins; unknown IDs cannot consume a valid pending request.
  app_registry_switch_to(APP_ID_XIAOZHI);app_registry_switch_to(APP_ID_COUNT);
+ app_registry_switch_to(retired_id);
  assert(s_pending_target==APP_ID_XIAOZHI);
  mock_ready=true;app_registry_process_pending_switch();
  assert(starts==2&&stops==before_stops+1&&app_registry_get_active()==APP_ID_XIAOZHI);
@@ -184,14 +188,15 @@ int main(){
  // Clean launch: heavy apps start in place while the heap fits them, however
  // often they are re-entered; light apps never restart.
  app_registry_switch_to(APP_ID_HOME);assert(mock_restarts==0);
- app_registry_switch_to(APP_ID_MUSE);assert(app_registry_get_active()==APP_ID_MUSE&&mock_restarts==0);
- app_registry_switch_to(APP_ID_HOME);app_registry_switch_to(APP_ID_XIAOZHI);
+ app_registry_switch_to(APP_ID_XIAOZHI);
  app_registry_switch_to(APP_ID_HOME);app_registry_switch_to(APP_ID_RADIO);
  assert(app_registry_get_active()==APP_ID_RADIO&&mock_restarts==0);
  // All registered pages, including hidden setup and launcher. Double must
  // never forward a click to a confirmation dialog or toggle Xiaozhi twice.
  for(int id=0;id<APP_ID_COUNT;++id){
-  app_registry_switch_to(static_cast<passport_app_id_t>(id));
+  const auto app_id=static_cast<passport_app_id_t>(id);
+  if(app_id!=APP_ID_LAUNCHER&&!app_registry_get_by_id(app_id))continue;
+  app_registry_switch_to(app_id);
   const int a=starts,b=stops,c=keys,requests=conversation_requests;
   app_registry_dispatch_key(BSP_BTN_OK,BTN_EVT_DOUBLE,600);
   assert(app_registry_get_active()==APP_ID_XIAOZHI&&keys==c);
@@ -279,6 +284,8 @@ int main(){
  assert(app_registry_take_clean_launch()==APP_ID_COUNT);
  s_clean_launch[0]=kCleanLaunchMagic;s_clean_launch[1]=APP_ID_RADIO^kCleanLaunchMagic;
  mock_reset_reason=ESP_RST_PANIC;assert(app_registry_take_clean_launch()==APP_ID_COUNT);
+ s_clean_launch[0]=kCleanLaunchMagic;s_clean_launch[1]=retired_id^kCleanLaunchMagic;
+ mock_reset_reason=ESP_RST_SW;assert(app_registry_take_clean_launch()==APP_ID_COUNT);
  s_clean_launch[0]=kCleanLaunchMagic;s_clean_launch[1]=APP_ID_GAME^kCleanLaunchMagic;
  mock_reset_reason=ESP_RST_SW;assert(app_registry_take_clean_launch()==APP_ID_COUNT);
  s_clean_launch[0]=0x12345678;s_clean_launch[1]=APP_ID_RADIO;assert(app_registry_take_clean_launch()==APP_ID_COUNT);
@@ -299,12 +306,12 @@ int main(){
  assert(mock_restarts==2);
  // Total free is checked as well as the largest block.
  mock_largest=40000;mock_free=40*1024;
- try{app_registry_switch_to(APP_ID_MUSE);assert(false);}catch(const MockRestart&){}
+ try{app_registry_switch_to(APP_ID_NETEASE);assert(false);}catch(const MockRestart&){}
  assert(mock_restarts==3);
  // The boot after a clean launch never restarts again, even if the heap is short.
- s_clean_launch[0]=kCleanLaunchMagic;s_clean_launch[1]=APP_ID_MUSE^kCleanLaunchMagic;
- assert(app_registry_take_clean_launch()==APP_ID_MUSE);
- app_registry_switch_to(APP_ID_MUSE);assert(app_registry_get_active()==APP_ID_MUSE&&mock_restarts==3);
+ s_clean_launch[0]=kCleanLaunchMagic;s_clean_launch[1]=APP_ID_NETEASE^kCleanLaunchMagic;
+ assert(app_registry_take_clean_launch()==APP_ID_NETEASE);
+ app_registry_switch_to(APP_ID_NETEASE);assert(app_registry_get_active()==APP_ID_NETEASE&&mock_restarts==3);
  mock_largest=40000;mock_free=100000;
  mock_active=nullptr;for(auto *p:mock_screens)delete p;mock_screens.clear();
  delete s_switch_mutex;delete s_display_awake_lock;

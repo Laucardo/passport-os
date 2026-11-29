@@ -138,6 +138,8 @@ int main(){
     invoke("self.application.open",R"({"app":"home"})",45);response_sent(45,true);cancel_session();poll();monotonic_us+=1000000;poll();assert(switches==1);
     mock_alarm=true;answer=invoke("self.application.open",R"({"app":"home"})",46);mock_alarm=false;assert(answer.find("\"isError\":true")!=std::string::npos);
     answer=invoke("self.application.open",R"({"app":"shell"})",47);assert(answer.find("\"isError\":true")!=std::string::npos);
+    answer=invoke("self.application.open",R"({"app":"muse"})",47);
+    assert(answer.find("\"isError\":true")!=std::string::npos&&switches==1);
     answer=invoke("self.application.open",R"({"app":"xiaozhi"})",48);assert(answer.find("\"isError\":true")!=std::string::npos);
     // Voice music: the request is armed for the app and survives the switch.
     using voice_intent::Source;using voice_intent::armed;

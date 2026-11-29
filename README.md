@@ -4,13 +4,13 @@
 
 **把一块小硬件，折腾成每天会用的小玩意。**
 
-FoloToy AI Passport 社区固件 · ESP32-C3 · 8 MB Flash · 15 款应用 · 5 套主题
+FoloToy AI Passport 社区固件 · ESP32-C3 · 8 MB Flash · 14 款应用 · 5 套主题
 
 **和小智说句话，调音量、切主题、点歌听播客、设提醒，让这台小设备替你做点事。**
 
 **简体中文** · [English](docs/README.en.md)
 
-[最新版本](#最新版本与固件) · [语音控制](#你说一句小智来操作) · [十五款应用](#十五款应用装进口袋) · [主题与人像](#五套主题与真彩人像) · [安装固件](#先用起来) · [自己改一版](#把它改成你的版本)
+[最新版本](#最新版本与固件) · [语音控制](#你说一句小智来操作) · [十四款应用](#十四款应用装进口袋) · [主题与人像](#五套主题与真彩人像) · [安装固件](#先用起来) · [自己改一版](#把它改成你的版本)
 
 </div>
 
@@ -20,7 +20,7 @@ FoloToy AI Passport 社区固件 · ESP32-C3 · 8 MB Flash · 15 款应用 · 5 
 
 首先，感谢大家对这个项目的喜欢和支持。收到这么多反馈，让这件原本只为自己做的小事，多了很多继续折腾的理由。
 
-制作 Passport OS 的初衷很简单：把这块硬件变成一个我自己会经常使用的“小玩意”。经过一轮轮尝试和筛选，我留下了日常用得上的 15 款功能与应用：能聊两句、听听电台播客与有声书、帮忙输入，也能计个时、玩一局。
+制作 Passport OS 的初衷很简单：把这块硬件变成一个我自己会经常使用的“小玩意”。经过一轮轮尝试和筛选，我留下了日常用得上的功能与应用：能聊两句、听听电台播客与有声书、帮忙输入，也能计个时、玩一局。
 
 其中，我很喜欢的一件事，是让小智把这些功能串起来。聊天时想到要听歌、记一件事、开始专注，直接说出来，它就能调用设备上的功能，帮你完成操作。
 
@@ -30,11 +30,11 @@ FoloToy AI Passport 社区固件 · ESP32-C3 · 8 MB Flash · 15 款应用 · 5 
 
 ## 最新版本与固件
 
-当前发布版本：**`v0.2.0-rc.62`**（2026-11-25）· [获取最新固件](https://ai-passport.folotoy.cn/plays/438/?v=5579-4) · [查看 v0.2.0-rc.62 更新说明](docs/release-rc62.md)
+上游发布版本：**`v0.2.0-rc.62`**（2026-11-25）· [获取最新固件](https://ai-passport.folotoy.cn/plays/438/?v=5579-4) · [查看 v0.2.0-rc.62 更新说明](docs/release-rc62.md)
 
-本版本主要新特性：
+上游 rc.62 主要新特性：
 
-- **新增「播客」与「听书」**：整机扩展至 **15 款应用**，支持喜马拉雅多频道浏览、断点续播、5 本书架持久化、64K/32K 自动回退与睡前定时。
+- **新增「播客」与「听书」**：支持喜马拉雅多频道浏览、断点续播、5 本书架持久化、64K/32K 自动回退与睡前定时。
 - **新增第 5 套主题「曜石工坊」**：石墨炭黑分层圆角卡片搭配信号橙、天空蓝、紫罗兰与翡翠绿多色识别体系。
 - **小智 AI 语音能力升级**：设备控制工具扩展至 **25 项**，增加播客/听书点播与定时停播、主题/熄屏/按键音切换、电量/天气查询及首页签名修改；优化回复音频缓冲与对话期间 Wi-Fi 响应，初始提示语居中。
 - **16 位真彩原图人像与重构配网页**：默认「原图」采用 RGB565 真彩格式（`PT37`，告别 15 色分层），5 套单色主题支持「点阵 / 平涂 / 平涂＋点阵」，手机设置页支持裁剪框与设备实效并排预览、GPU 流畅缩放与双指捏合。
@@ -61,7 +61,7 @@ FoloToy AI Passport 社区固件 · ESP32-C3 · 8 MB Flash · 15 款应用 · 5 
 
 使用这些语音能力需要联网并完成小智配置；网易云播放还需相应账号和可用曲目，电台以在线目录为准。打开其他应用或切换到媒体播放后，本轮小智对话会结束；需要继续语音操作时，再次双击确定键进入小智。提醒到点触发需要设备保持开机。
 
-## 十五款应用，装进口袋
+## 十四款应用，装进口袋
 
 | 应用 | 可以做什么 | 使用条件 |
 | --- | --- | --- |
@@ -74,7 +74,6 @@ FoloToy AI Passport 社区固件 · ESP32-C3 · 8 MB Flash · 15 款应用 · 5 
 | 网易云音乐 | 搜索歌曲、播放歌单与每日推荐 | Wi-Fi、自己的网易云账号及可用接口 |
 | 备忘提醒 | 创建提醒、重复提醒、到时响铃与延后 | 可离线使用；按设备当前时间触发 |
 | 清单 | 查看、勾选和管理待办事项 | 可离线使用 |
-| Muse | 语音发送给 Muse，在屏幕上阅读回复 | 手机配对、自己的账号与可用网络 |
 | 你在狗叫什么 | 用声音参与一局小游戏 | 可离线使用 |
 | 声音跳一跳 | 长声跳远、短声跳近，停声就跳 | 可离线使用 |
 | 俄罗斯方块 | 熟悉的堆叠、消行，再来一局 | 可离线使用 |
@@ -99,18 +98,13 @@ FoloToy AI Passport 社区固件 · ESP32-C3 · 8 MB Flash · 15 款应用 · 5 
 - **手机端流畅裁剪**：裁剪取景框与「设备实效」并排对照，采用 GPU 硬件加速缩放与双指捏合，调节后即时预览。
 - **离线城市目录与彩色名片**：页面内置全国 3,180 个城市/区县目录，无外网时也能准确匹配天气与收音机城市，并可批量上传最多 6 张随身彩色名片。
 
-## 两个老朋友
+## AI 随身语音配套程序
 
-此前单独开源的 Muse 和 AI 随身语音，也有各自的源码、教程和配套内容：
-
-| 项目 | 地址 | 内容 |
-| --- | --- | --- |
-| Muse | [ai-passport-muse](https://github.com/manchunx7-bit/ai-passport-muse) | Muse 应用模块源码与使用教程 |
-| AI 随身语音 | [folo-ai-passport-voice](https://github.com/manchunx7-bit/folo-ai-passport-voice) | 随身语音源码、Windows 电脑端程序与使用教程 |
+源码、Windows 电脑端程序和使用教程见 [folo-ai-passport-voice](https://github.com/manchunx7-bit/folo-ai-passport-voice)。
 
 ## 先用起来
 
-**只想使用现有功能，不需要安装 AI 工具或编译环境。** 前往 [最新固件页面](https://ai-passport.folotoy.cn/plays/438/?v=5579-4) 获取固件。想修改功能，再看下方的源码构建流程。
+上游预编译固件可从 [固件页面](https://ai-passport.folotoy.cn/plays/438/?v=5579-4) 获取。要使用本 Fork 移除 Muse 后的版本，请按下方流程编译源码。
 
 适用硬件：**相同硬件版本的 FoloToy AI Passport，ESP32-C3、8 MB Flash**。外观相似的其他开发板不能直接套用。
 
@@ -131,7 +125,7 @@ FoloToy AI Passport 社区固件 · ESP32-C3 · 8 MB Flash · 15 款应用 · 5 
 3. 按页面提示选择 Wi-Fi、设置城市和个人资料；头像与名片按需添加。
 4. 完成设置后返回首页，开始使用。
 
-小智和 Muse 需要使用者自己的服务配置；Muse 使用代理时，填写代理主机的局域网 IP 和 HTTP 端口。AI 随身语音还需要运行上方关联项目中的 Windows 程序。
+小智需要使用者自己的服务配置。AI 随身语音需要运行上方链接提供的 Windows 程序。
 
 </details>
 
@@ -151,7 +145,6 @@ FoloToy AI Passport 社区固件 · ESP32-C3 · 8 MB Flash · 15 款应用 · 5 
 | 通用界面与字体资源 | [`main/ui/`](main/ui/) · [`main/fonts/`](main/fonts/) |
 | 按键、显示、音频、电池等板级驱动 | [`components/bsp/`](components/bsp/) |
 | Wi-Fi 配网与连接管理 | [`components/esp-wifi-connect/`](components/esp-wifi-connect/) |
-| Muse 接入与协议适配 | [`components/passport_muse/`](components/passport_muse/) |
 | 主机测试与构建工具 | [`tests/`](tests/) · [`tools/`](tools/) |
 
 ### 编译第一版
@@ -159,7 +152,7 @@ FoloToy AI Passport 社区固件 · ESP32-C3 · 8 MB Flash · 15 款应用 · 5 
 准备 **Git、ESP-IDF 5.5.3** 及其配套工具链。macOS、Linux 和 Windows 的 WSL / Git Bash 都可以直接运行构建脚本。
 
 ```bash
-git clone https://github.com/manchunx7-bit/passport-os.git
+git clone https://github.com/Laucardo/passport-os.git
 cd passport-os
 bash build.sh release
 ```
@@ -205,13 +198,13 @@ python3 tools/package_firmware.py --date YYYY-MM-DD --verification /path/to/veri
 
 ## 分享代码，保留自己的钥匙
 
-发布构建会启用 `PASSPORT_PUBLIC_RELEASE=ON`，清空默认代理配置。每位使用者在自己的设备上填写 Wi-Fi、账号和服务凭据。
+发布构建会启用 `PASSPORT_PUBLIC_RELEASE=ON`。每位使用者在自己的设备上填写 Wi-Fi、账号和服务凭据。
 
 提交代码、Issue 或自己的改版时，请勿附上密码、API Token、设备配置导出、私人日志或个人图片。提交问题时，写明固件版本、硬件型号、复现步骤和是否保留了旧数据，会更容易定位。
 
 ## 许可与致谢
 
-项目主体采用 [MIT 许可证](LICENSE)。Muse、Noise 协议和其他第三方内容遵循各自目录中的 `LICENSE`、`NOTICE` 及资源说明；Jollybot 形象的使用边界见 [单独声明](main/apps/muse/JOLLYBOT-NOTICE.md)。
+项目主体采用 [MIT 许可证](LICENSE)。第三方内容遵循各自目录中的 `LICENSE`、`NOTICE` 及资源说明。保留的 Jollybot 素材适用[单独声明](main/apps/muse/JOLLYBOT-NOTICE.md)。
 
 感谢 FoloToy 的硬件与上游项目，也感谢所有分享想法、反馈问题和参与改进的朋友。
 

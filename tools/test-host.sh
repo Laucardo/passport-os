@@ -103,40 +103,18 @@ python3 tests/test_xiaozhi.py
 python3 tests/test_reminders.py
 python3 tests/test_device_control.py
 python3 tests/test_lists.py
-"${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Icomponents/passport_muse/sdk -Icomponents/passport_muse/include \
-    tests/test_muse_voice.c components/passport_muse/voice_helpers.c -o "$test_dir/muse-voice"
-python3 tests/test_muse_chat_link.py
-python3 tests/test_muse_pairing_dispatch.py
-python3 tests/test_muse_pairing_memory.py
-python3 tests/test_muse_pairing_decrypt.py
-python3 tests/test_muse_pairing_base64.py
-python3 tests/test_muse_workspace.py
-python3 tests/test_muse_readiness.py
-python3 tests/test_muse_tls_reservation.py
-python3 tests/test_muse_tls_memory.py
 python3 tests/test_input_serial_dispatch.py
 python3 tests/test_button_poll.py
 python3 tests/test_bsp_button.py
-python3 tests/test_muse_queue.py
 python3 tests/test_bsp_audio_profiles.py
 python3 tests/test_memory_telemetry.py
 python3 tests/test_radio_lifecycle.py
 python3 tests/test_home_portrait_lifecycle.py
 python3 tests/test_voice_startup.py
-"${CC:-cc}" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g \
-    -Itests/home_mocks -Itests/radio_mocks -Icomponents/passport_muse/sdk \
-    tests/test_muse_config.c components/passport_muse/config_store.c -o "$test_dir/muse-config"
-"$test_dir/muse-config"
-"${CC:-cc}" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g \
-    -Icomponents/passport_muse/sdk \
-    tests/test_muse_proxy_route.c components/passport_muse/sdk/proxy_route.c -o "$test_dir/muse-proxy-route"
-"$test_dir/muse-proxy-route"
-"$test_dir/muse-voice"
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
     tests/test_sound_jump.c main/apps/sound_jump/jump_core.c main/apps/sound_jump/jump_voice.c -o "$test_dir/sound-jump"
 "$test_dir/sound-jump"
 python3 tests/test_verify_firmware.py
-python3 tests/test_public_build.py
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
     tests/test_voice_remote.c main/apps/voice/app_state.c -o "$test_dir/voice-remote"
 "$test_dir/voice-remote"

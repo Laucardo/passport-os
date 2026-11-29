@@ -42,8 +42,8 @@ void app_registry_tick(void);
 void app_registry_set_screen_timeout(uint16_t seconds);
 uint16_t app_registry_get_screen_timeout(void);
 bool app_registry_screen_is_on(void);
-// Screen off and the foreground app is not streaming (radio/music/voice/Xiaozhi/
-// Muse): background polling may slow down without anyone noticing.
+// When the screen is off and the foreground app is not streaming, background
+// polling may slow down.
 bool app_registry_background_idle(void);
 void app_registry_log_display_state(void);
 

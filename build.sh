@@ -2,9 +2,9 @@
 # 编译 passport-os（macOS、Linux、WSL 或 Git Bash）。
 #
 # 用法:
-#   bash build.sh          编译本地官方 Jollybot 形象版
+#   bash build.sh          编译本地开发版
 #   bash build.sh clean    先清掉 CMake 缓存再全量编译（换 IDF 版本或路径变了才需要）
-#   bash build.sh release  用官网发布配置独立构建官方 Jollybot 版并校验
+#   bash build.sh release  独立构建发布版并校验
 #   bash build.sh diag     内存诊断版(堆任务追踪 + 申请峰值),输出到 build-diag,不可发布
 #
 # ESP-IDF 路径按 IDF_DIR、IDF_PATH、常见安装位置依次查找；也可以在命令行显式指定:
@@ -97,8 +97,7 @@ if [ "${1:-}" = "release" ]; then
     mkdir -p build-public
     cp -f sdkconfig.defaults build-public/sdkconfig
     "$IDF_PY" -B build-public -DSDKCONFIG="$PROJECT_DIR/build-public/sdkconfig" \
-        -DIDF_TARGET=esp32c3 -DPASSPORT_PUBLIC_RELEASE=ON \
-        -DPASSPORT_MUSE_USE_JOLLYBOT=ON build \
+        -DIDF_TARGET=esp32c3 -DPASSPORT_PUBLIC_RELEASE=ON build \
         merge-bin -o FoloToy-AI-Passport-full.bin
     python3 tools/verify_firmware.py build-public --public
     exit 0
@@ -108,8 +107,7 @@ if [ "${1:-}" = "diag" ]; then
     mkdir -p build-diag
     cat sdkconfig.defaults sdkconfig.diag > build-diag/sdkconfig
     "$IDF_PY" -B build-diag -DSDKCONFIG="$PROJECT_DIR/build-diag/sdkconfig" \
-        -DIDF_TARGET=esp32c3 -DPASSPORT_PUBLIC_RELEASE=OFF \
-        -DPASSPORT_MUSE_USE_JOLLYBOT=ON build
+        -DIDF_TARGET=esp32c3 -DPASSPORT_PUBLIC_RELEASE=OFF build
     exit 0
 fi
 
@@ -118,12 +116,11 @@ if [ "${1:-}" = "clean" ]; then
     rm -rf build
 fi
 
-echo "==> 开始编译（本地官方 Jollybot 形象版）"
+echo "==> 开始编译（本地开发版）"
 # Never reuse the ignored root sdkconfig: it may preserve obsolete options even
 # after defaults change. Keep the expanded generated config inside the build
 # directory and seed it from the tracked memory budget on every invocation.
 mkdir -p build
 cp -f sdkconfig.defaults build/sdkconfig
 "$IDF_PY" -B build -DSDKCONFIG="$PROJECT_DIR/build/sdkconfig" \
-    -DIDF_TARGET=esp32c3 -DPASSPORT_PUBLIC_RELEASE=OFF \
-    -DPASSPORT_MUSE_USE_JOLLYBOT=ON build
+    -DIDF_TARGET=esp32c3 -DPASSPORT_PUBLIC_RELEASE=OFF build

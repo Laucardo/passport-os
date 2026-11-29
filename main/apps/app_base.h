@@ -21,8 +21,7 @@ typedef enum {
     APP_ID_TETRIS,
     APP_ID_STOPWATCH,
     APP_ID_SOUND_JUMP,
-    APP_ID_MUSE,
-    APP_ID_POMODORO,
+    APP_ID_POMODORO = 12,        // Preserve app IDs after retiring slot 11.
     APP_ID_NETEASE,
     APP_ID_REMINDERS,
     APP_ID_LISTS,

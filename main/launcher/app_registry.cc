@@ -42,7 +42,6 @@ extern const passport_app_t g_game_app;
 extern const passport_app_t g_tetris_app;
 extern const passport_app_t g_stopwatch_app;
 extern const passport_app_t g_sound_jump_app;
-extern const passport_app_t g_muse_app;
 extern const passport_app_t g_pomodoro_app;
 extern const passport_app_t g_netease_app;
 extern const passport_app_t g_reminders_app;
@@ -61,7 +60,6 @@ const passport_app_t *s_apps[] = {
     &g_podcast_app,
     &g_audiobook_app,
     &g_voice_app,
-    &g_muse_app,
     &g_pomodoro_app,
     &g_stopwatch_app,
     &g_reminders_app,
@@ -112,14 +110,13 @@ WifiPowerSaveLevel power_save_level_for(passport_app_id_t id) {
         case APP_ID_NETEASE:
         case APP_ID_VOICE:
         case APP_ID_XIAOZHI:
-        case APP_ID_MUSE:
             return WifiPowerSaveLevel::BALANCED;
         default:
             return WifiPowerSaveLevel::LOW_POWER;
     }
 }
 
-// 收音机/小智/Muse 的 TLS、解码与音频缓冲需要大块连续内存。C3 无 PSRAM,
+// 在线播放和小智的 TLS、解码与音频缓冲需要大块连续内存。C3 无 PSRAM,
 // 这些应用退出后残留的小块(lwIP、Wi-Fi、启动器界面)会把堆切碎,再次进入时
 // 总量够而最大连续块不够,表现为连接失败或运行中崩溃。碎片无法原地整理:
 // 只有当前堆确实放不下目标应用,或上一次重型会话已出现过分配失败时,
@@ -135,7 +132,7 @@ struct HeapNeed {
 };
 // rc.51 实测(堆追踪诊断版):收音机 MP3 解码器一次申请约 22.9 KiB,会话约占 34 KiB;
 // 小智最大单块 12 KiB(任务栈);2026-11-07 实测(设备工具、提醒、清单后)会话峰值约 58 KiB,
-// 会话内音乐搜索另有自身预检(24 KiB);Muse 工作任务栈 12 KiB 加 TLS 8 KiB。
+// 会话内音乐搜索另有自身预检(24 KiB)。
 HeapNeed heap_need(passport_app_id_t id) {
     switch (id) {
         case APP_ID_PODCAST:
@@ -144,7 +141,6 @@ HeapNeed heap_need(passport_app_id_t id) {
         // Same MP3 decoder as Radio; logged-in requests add TLS only while it is closed.
         case APP_ID_NETEASE: return {24 * 1024, 48 * 1024};
         case APP_ID_XIAOZHI: return {16 * 1024, 64 * 1024};
-        case APP_ID_MUSE: return {20 * 1024, 44 * 1024};
         default: return {0, 0};
     }
 }
@@ -158,7 +154,7 @@ bool s_fresh_heap = false;
 
 bool heavy_app(passport_app_id_t id) {
     return id == APP_ID_RADIO || id == APP_ID_PODCAST || id == APP_ID_AUDIOBOOK ||
-           id == APP_ID_NETEASE || id == APP_ID_XIAOZHI || id == APP_ID_MUSE;
+           id == APP_ID_NETEASE || id == APP_ID_XIAOZHI;
 }
 
 // 在旧应用 stop() 之后调用:此时测到的才是新应用可用的堆。

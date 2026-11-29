@@ -170,14 +170,10 @@ def verify_sram_budget(build_dir: Path) -> None:
     print(f"SRAM budget: PASS (first heap region {heap} / min {MIN_STATIC_HEAP} bytes; {usage})")
 
 
-def verify_public_defaults(build_dir: Path) -> None:
+def verify_public_build(build_dir: Path) -> None:
     cache = (build_dir / "CMakeCache.txt").read_text(encoding="utf-8")
     if "PASSPORT_PUBLIC_RELEASE:BOOL=ON" not in cache.splitlines():
         raise ValueError("public build must enable PASSPORT_PUBLIC_RELEASE")
-    defaults = (build_dir / "esp-idf/passport_muse/muse_proxy_defaults.h").read_text(encoding="utf-8")
-    lines = [line.strip() for line in defaults.splitlines()]
-    if '#define MUSE_DEFAULT_PROXY_HOST ""' not in lines or '#define MUSE_DEFAULT_PROXY_PORT 0' not in lines:
-        raise ValueError("public build must have empty proxy defaults")
 
 
 def main() -> int:
@@ -218,8 +214,8 @@ def main() -> int:
         verify_protected_layout(merged, build_dir)
         verify_sram_budget(build_dir)
         if args.public:
-            verify_public_defaults(build_dir)
-            print("Public build defaults: PASS")
+            verify_public_build(build_dir)
+            print("Public build configuration: PASS")
     except (OSError, UnicodeDecodeError, ValueError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 1

@@ -11,11 +11,13 @@ GitHub（2026-11-14）：当前目录已关联 `https://github.com/manchunx7-bit
 - 首页/手机配网/名片与天气：`main/apps/home/`、`main/launcher/wifi_setup.cc`、`wifi_picker.cc`。
 - 小智及表情：`main/apps/xiaozhi/`；全局双击确定自动进入对话，手势在 `main/launcher/ok_gesture.h`。
 - 语音工具：`main/device_control*`、`main/voice_intent*`；清单、提醒、番茄钟分别位于 `main/apps/lists/`、`reminders/`、`pomodoro/`。
-- 音乐、电台、播客、听书、Muse、随身语音：`main/apps/netease/`、`radio/`、`podcast/`、`audiobook/`、`muse/`、`voice/`。
-- AI 资讯及其他应用：`main/apps/aihot/`、游戏、秒表等相应目录。15 个抽屉卡片的名称/顺序以 `app_registry.cc` 为准。
+- 音乐、电台、播客、听书、随身语音：`main/apps/netease/`、`radio/`、`podcast/`、`audiobook/`、`voice/`。
+- AI 资讯及其他应用：`main/apps/aihot/`、游戏、秒表等相应目录。14 个抽屉卡片的名称和顺序以 `app_registry.cc` 为准。
 - 字库 `main/fonts/`，统一 UI `main/ui/`；Wi-Fi `components/esp-wifi-connect/`，硬件 `components/bsp/`。
 
 ## 最新行为与边界
+
+2026-11-29：本 Fork 从固件移除 Muse 应用、手机设置和小智入口、专用 SDK、Noise 组件及串口诊断，默认停用蓝牙。应用编号和 Flash 分区保持兼容，保留生成素材和第三方许可。随身语音继续使用 Wi-Fi UDP。ESP-IDF 5.5.3 发布配置构建、镜像布局与 SRAM 检查通过，应用镜像 3,392,464 B，首块堆 97,168 B。相关主机测试覆盖应用注册、小智、随身语音、收音机生命周期、配网和图片存储。Windows 全量主机回归受 POSIX 网络头文件和城市快照字节比对限制，尚未真机验证。
 
 v0.2.0-rc.62 发布整理（2026-11-25）：合并 PR #3（跨平台编译与 [安全刷机指南](safe-flashing.zh_CN.md)）与 PR #4（首页人像主题化），并升级完成 `0.2.0-rc.62` 候选固件准备与源码推送准备：① 将手机配网页（[phone_setup.html](main/apps/home/phone_setup.html)）改为取景框与「设备实效」并排紧凑布局，GPU 硬件加速平移缩放与双指捏合；② 默认人像风格改为「原图」并升级为 16 位真彩 RGB565（`PT37`，`28,160` B，首页流式单缓冲 `26,496` B，跳过双边平滑与 15 色量化分层），5 套单色主题继续使用 `PT36` 与「点阵 / 平涂 / 平涂＋点阵」质感；③ 版本号升为 `0.2.0-rc.62`（[CMakeLists.txt](CMakeLists.txt)），补充 [rc.62 发布说明](release-rc62.md) 与中英文 README 的 15 应用 / 5 主题说明。同代码前序提交（`a347d33`）已在 COM3 实机完成 8 MiB 备份、`0x10000` 保留数据升级、全片回读 `NON_APP_BYTE_PRESERVATION: PASS` 及启动/热点/堆验收（`heap_ok=1`、`failures=0`）。
 
