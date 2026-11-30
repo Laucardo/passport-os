@@ -1,4 +1,4 @@
-"""Exercise the phone hotspot's import-window and socket/DHCP checks."""
+"""Exercise the phone hotspot's Wi-Fi QR credentials and import-window checks."""
 import os
 from pathlib import Path
 import subprocess
@@ -7,6 +7,7 @@ import tempfile
 source = Path("components/esp-wifi-connect/wifi_configuration_ap.cc").read_text(encoding="utf-8")
 gate = source[source.index("static uint32_t socket_ipv4"):source.index("void WifiConfigurationAp::StartAccessPoint")]
 prelude = r"""
+#include "launcher/wifi_setup_qr.h"
 #include <cassert>
 #include <cstdint>
 #include <cstring>
@@ -79,6 +80,13 @@ sockaddr_storage ipv4(uint32_t ip, bool mapped = false) {
     return result;
 }
 int main() {
+    assert(wifi_setup_qr_payload("Passport-WiFi-1234", "ABCD2345") ==
+           "WIFI:T:WPA;S:Passport-WiFi-1234;P:ABCD2345;;");
+    assert(wifi_setup_qr_payload(R"(a\b;c,d:e"f)", R"("e:d,c;b\a)") ==
+           R"(WIFI:T:WPA;S:a\\b\;c\,d\:e\"f;P:\"e\:d\,c\;b\\a;;)");
+    assert(wifi_setup_qr_payload("", "ABCD2345").empty());
+    assert(wifi_setup_qr_payload("Passport-WiFi-1234", "").empty());
+
     const uint8_t ap[4]{192,168,4,1}, phone[4]{192,168,4,2}, mask[4]{255,255,255,0};
     memcpy(&hotspot.info.ip.addr, ap, 4);
     memcpy(&leased_ip, phone, 4);
@@ -120,6 +128,6 @@ with tempfile.TemporaryDirectory() as tmp:
     binary = Path(tmp) / ("portal.exe" if os.name == "nt" else "portal")
     cpp.write_text("#include <initializer_list>\n" + prelude + gate + checks, encoding="utf-8")
     subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-Wall", "-Wextra", "-Werror",
-                    str(cpp), "-o", str(binary)], check=True)
+                    "-Imain", str(cpp), "-o", str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
-print("Protected hotspot: AP socket, mapped IPv4, DHCP lease, overlapping LAN, window expiry PASS")
+print("Protected hotspot: Wi-Fi QR payload, AP socket, mapped IPv4, DHCP lease, overlapping LAN, window expiry PASS")

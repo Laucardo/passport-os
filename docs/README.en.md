@@ -69,7 +69,7 @@ Voice tools require a network connection and Xiaozhi configuration. NetEase play
 | Authenticator | Add an account from your phone, then select it on Passport to see its six-digit code | TOTP works offline once the clock is set |
 | Pomodoro | Focus sessions, breaks, and completion chimes | Works offline |
 
-To add a 2FA account, open Phone Setup, join the hotspot using the name and temporary password shown on Passport, and visit `http://192.168.4.1`. Enter the account label and Base32 setup key under **2FA**. Select the account in Authenticator and press OK to view its six-digit code. It supports SHA-1 TOTP with a 30-second period. Protect NVS and full flash backups because both contain the encrypted records and the device-generated storage key.
+To add a 2FA account, open Phone Setup on Passport. Scan the Wi-Fi QR code on its screen with your phone's camera and tap **Join** to connect to the encrypted hotspot. Open `http://192.168.4.1` in your phone's browser and enter the account label and Base32 setup key under **2FA**. Select the account in Authenticator and press OK to view its six-digit code. It supports SHA-1 TOTP with a 30-second period. Protect NVS and full flash backups because both contain the encrypted records and the device-generated storage key.
 
 ## Five themes & true-color portraits
 
@@ -97,7 +97,7 @@ Use only the matching FoloToy AI Passport hardware revision with ESP32-C3 and 8 
 
 **Back up first.** A full image overwrites configuration in its written range. A complete reset also requires erasing flash. To preserve settings and images, verify the partition layout and use the application image without erasing the whole flash. See the [Safe Flashing Guide](safe-flashing.en.md) for Windows, macOS, and Linux commands, backup steps, and recovery from a wrong offset.
 
-On first boot, connect your phone to the `Passport-WiFi-xxxx` hotspot using the temporary password on the device screen, then open `http://192.168.4.1`. Follow the setup page to select Wi-Fi, city, and personal details. Xiaozhi requires your own service configuration. AI Voice requires its Windows companion.
+On first boot, scan the Wi-Fi QR code on Passport with your phone's camera and join the `Passport-WiFi-xxxx` hotspot. If your phone cannot scan the code, press Up or Down on Passport to see the hotspot name and temporary password, then connect manually. Open `http://192.168.4.1` in your phone's browser and follow the setup page to select Wi-Fi, city, and personal details. Xiaozhi requires your own service configuration. AI Voice requires its Windows companion.
 
 ## Make your own version
 
