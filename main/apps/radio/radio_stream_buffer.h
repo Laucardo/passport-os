@@ -13,18 +13,24 @@ namespace radio_stream {
 // Storage is owned by the session and outlives both workers.
 class Buffer {
 public:
-    Buffer(uint8_t *storage, std::size_t capacity) : data_(storage), capacity_(capacity) {
-        assert(storage && capacity && !(capacity & (capacity - 1)));
+    // An optional equally sized second allocation extends the ring without
+    // requiring one large contiguous heap block.
+    Buffer(uint8_t *storage, std::size_t segment_bytes, uint8_t *second = nullptr)
+        : data_{storage, second ? second : storage}, segment_bytes_(segment_bytes),
+          capacity_(second ? 2 * segment_bytes : segment_bytes) {
+        assert(storage && segment_bytes && !(segment_bytes & (segment_bytes - 1)));
     }
+    std::size_t capacity() const { return capacity_; }
+    uint32_t total_written() const { return write_.load(std::memory_order_acquire); }
     std::size_t available() const {
         return write_.load(std::memory_order_acquire) - read_.load(std::memory_order_acquire);
     }
     uint8_t *write_data(std::size_t &contiguous) {
         const auto written = write_.load(std::memory_order_relaxed);
         const auto used = written - read_.load(std::memory_order_acquire);
-        const auto offset = written % capacity_;
-        contiguous = std::min<std::size_t>(capacity_ - used, capacity_ - offset);
-        return data_ + offset;
+        const auto offset = written & (segment_bytes_ - 1);
+        contiguous = std::min<std::size_t>(capacity_ - used, segment_bytes_ - offset);
+        return data_[(written & segment_bytes_) != 0] + offset;
     }
     void commit(std::size_t bytes) {
         write_.fetch_add(static_cast<uint32_t>(bytes), std::memory_order_release);
@@ -33,15 +39,19 @@ public:
         const auto consumed = read_.load(std::memory_order_relaxed);
         const auto bytes = std::min<std::size_t>(capacity,
             write_.load(std::memory_order_acquire) - consumed);
-        const auto offset = consumed % capacity_;
-        const auto first = std::min<std::size_t>(bytes, capacity_ - offset);
-        std::memcpy(target, data_ + offset, first);
-        std::memcpy(target + first, data_, bytes - first);
+        for (std::size_t copied = 0; copied < bytes;) {
+            const uint32_t pos = consumed + static_cast<uint32_t>(copied);
+            const std::size_t offset = pos & (segment_bytes_ - 1);
+            const auto count = std::min(bytes - copied, segment_bytes_ - offset);
+            std::memcpy(target + copied, data_[(pos & segment_bytes_) != 0] + offset, count);
+            copied += count;
+        }
         read_.store(consumed + static_cast<uint32_t>(bytes), std::memory_order_release);
         return bytes;
     }
 private:
-    uint8_t *data_;
+    uint8_t *data_[2];
+    std::size_t segment_bytes_;
     const std::size_t capacity_;
     std::atomic<uint32_t> read_{0}, write_{0};
 };

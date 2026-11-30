@@ -40,7 +40,9 @@ prelude = r'''
 #define I2S_MCLK_MULTIPLE_256 256
 #define I2S_DATA_BIT_WIDTH_16BIT 16
 #define I2S_SLOT_BIT_WIDTH_AUTO 0
+#define I2S_SLOT_MODE_MONO 1
 #define I2S_SLOT_MODE_STEREO 2
+#define I2S_STD_SLOT_LEFT 1
 #define I2S_STD_SLOT_BOTH 3
 #define ESP_CODEC_DEV_WORK_MODE_BOTH 3
 #define ESP_CODEC_DEV_WORK_MODE_ADC 1
@@ -56,6 +58,7 @@ static void xSemaphoreTakeRecursive(int a,int b){(void)a;(void)b;}
 static void xSemaphoreGiveRecursive(int a){(void)a;}
 static void vTaskDelay(int n){(void)n;}
 static int steps,fail_at,live,channels,mode,device_type,curve,gain,volume,reads,writes;
+static int dma_descriptors,dma_frames,initial_bits,slot_mode,slot_mask;
 static int fail_step(void){return ++steps==fail_at;}
 static int bsp_i2c_init(void){return fail_step()?ESP_FAIL:ESP_OK;}
 static void *bsp_i2c_bus(void){return NULL;}
@@ -76,10 +79,11 @@ typedef struct {
 static audio_codec_ctrl_if_t ctrl={reset_reg};static int data,gpio,codec,dev;
 static const audio_codec_ctrl_if_t *audio_codec_new_i2c_ctrl(const audio_codec_i2c_cfg_t*c){(void)c;if(fail_step())return NULL;live++;return &ctrl;}
 static int i2s_new_channel(const i2s_chan_config_t*c,i2s_chan_handle_t *tx,i2s_chan_handle_t *rx){
- assert(c->dma_desc_num==4 || c->dma_desc_num==6);if(fail_step())return ESP_FAIL;
+ dma_descriptors=c->dma_desc_num;dma_frames=c->dma_frame_num;
+ if(fail_step())return ESP_FAIL;
  if(tx){*tx=1;channels|=1;}if(rx){*rx=2;channels|=2;}return 0;
 }
-static int i2s_channel_init_std_mode(int h,const i2s_std_config_t*c){assert(channels&h);assert((c->gpio_cfg.dout!=I2S_GPIO_UNUSED)==!!(channels&1));assert((c->gpio_cfg.din!=I2S_GPIO_UNUSED)==!!(channels&2));return fail_step()?ESP_FAIL:0;}
+static int i2s_channel_init_std_mode(int h,const i2s_std_config_t*c){initial_bits=c->slot_cfg.data_bit_width;slot_mode=c->slot_cfg.slot_mode;slot_mask=c->slot_cfg.slot_mask;assert(channels&h);assert((c->gpio_cfg.dout!=I2S_GPIO_UNUSED)==!!(channels&1));assert((c->gpio_cfg.din!=I2S_GPIO_UNUSED)==!!(channels&2));return fail_step()?ESP_FAIL:0;}
 static int i2s_channel_enable(int h){assert(channels&h);return fail_step()?ESP_FAIL:0;}
 static int i2s_channel_disable(int h){assert(channels&h);return 0;}
 static int i2s_del_channel(int h){assert(channels&h);channels&=~h;return 0;}
@@ -104,13 +108,17 @@ void bsp_audio_deinit(void);
 '''
 checks = r'''
 int main(void){
- int (*init[])(void)={bsp_audio_init,bsp_audio_init_capture,bsp_audio_init_playback,bsp_audio_init_feedback};
- const int directions[]={3,2,1,1};const int modes[]={3,1,2,2};
- for(int p=0;p<4;p++){
+ int (*init[])(void)={bsp_audio_init,bsp_audio_init_capture,bsp_audio_init_playback,bsp_audio_init_feedback,bsp_audio_init_flac_playback};
+ const int directions[]={3,2,1,1,1};const int modes[]={3,1,2,2,2};
+ const int descriptors[]={6,4,6,4,8},frames[]={240,160,240,160,768};
+ for(int p=0;p<5;p++){
   steps=fail_at=0;curve=gain=volume=0;
   assert(init[p]()==ESP_OK);int init_steps=steps;
   assert(channels==directions[p] && mode==modes[p] && device_type==modes[p]);
-  int before=steps;assert(init[(p+1)%4]()==ESP_ERR_INVALID_STATE && steps==before);
+  assert(dma_descriptors==descriptors[p] && dma_frames==frames[p] && initial_bits==16);
+  assert(slot_mode==(p==4 ? I2S_SLOT_MODE_MONO:I2S_SLOT_MODE_STEREO));
+  assert(slot_mask==(p==4 ? I2S_STD_SLOT_LEFT:I2S_STD_SLOT_BOTH));
+  int before=steps;assert(init[(p+1)%5]()==ESP_ERR_INVALID_STATE && steps==before);
   assert(bsp_audio_set_format(16000,16,1)==ESP_OK);before=steps;
   assert(bsp_audio_set_format(16000,16,1)==ESP_OK && steps==before);
   assert(gain==!!(channels&2) && curve==!!(channels&1));
@@ -141,7 +149,9 @@ int main(void){
 '''
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp) / 'audio.c'
-    path.write_text(prelude + source + checks)
+    (path.parent / 'esp_err.h').write_text('/* esp_err_t is provided by the fixture */\n')
+    path.write_text(prelude + '#include "bsp_audio.h"\n' + source + checks)
     subprocess.run(['cc', '-std=c11', '-Wall', '-Wextra', '-Werror', '-Wno-unused-variable',
-                    '-Wno-int-conversion', '-fsanitize=address,undefined', str(path), '-o', str(path.with_suffix(''))], check=True)
+                    '-Wno-int-conversion', '-fsanitize=address,undefined', '-I'+str(path.parent),
+                    '-I'+str(ROOT/'components/bsp/include'), str(path), '-o', str(path.with_suffix(''))], check=True)
     subprocess.run([str(path.with_suffix(''))], check=True)

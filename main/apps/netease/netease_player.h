@@ -1,9 +1,9 @@
-// One-track MP3 playback session for the NetEase app.
+// One-track playback session for the NetEase app.
 //
 // Runs on the caller's task (the music task, whose stack lives in the shared
 // audio workspace). A session owns the HTTP reader task, the compressed FIFO
 // and the decoder; all are released before play() returns, so the caller may
-// open a TLS request afterwards without the decoder's ~23 KiB still resident.
+// open a TLS request afterwards using the memory released by the decoder.
 #pragma once
 
 #include "apps/netease/netease_meter.h"
@@ -27,6 +27,7 @@ struct PlayRequest {
     uint32_t total_bytes;  // full file size if known (0 = learn it)
     uint32_t duration_ms;  // from song detail; drives elapsed time
     bool (*interrupted)();
+    uint64_t song_id;
 };
 
 struct PlayOutcome {
@@ -41,6 +42,11 @@ struct PlayOutcome {
 struct PlayerTasks {
     alignas(8) uint8_t music_tcb[400];
     alignas(8) uint8_t reader_tcb[400];
+    // Survives a pause or reconnect. Only the music task accesses these.
+    uint64_t song_id;
+    int decoder_type;
+    uint8_t flac_header[42];  // marker + STREAMINFO header + payload
+    uint64_t flac_samples;    // complete frames committed to the speaker
 };
 
 bool player_init();

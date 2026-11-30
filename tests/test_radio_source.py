@@ -27,16 +27,15 @@ int esp_http_client_get_url(Http*,char*,size_t);
 int esp_http_client_read(Http*,char*,size_t);
 bool esp_http_client_is_complete_data_received(Http*);
 ''',
-    'simple_dec/esp_audio_simple_dec.h': '#pragma once\nenum esp_audio_simple_dec_type_t {ESP_AUDIO_SIMPLE_DEC_TYPE_MP3,ESP_AUDIO_SIMPLE_DEC_TYPE_AAC,ESP_AUDIO_SIMPLE_DEC_TYPE_TS};\n',
+    'simple_dec/esp_audio_simple_dec.h': '#pragma once\nenum esp_audio_simple_dec_type_t {ESP_AUDIO_SIMPLE_DEC_TYPE_NONE,ESP_AUDIO_SIMPLE_DEC_TYPE_MP3,ESP_AUDIO_SIMPLE_DEC_TYPE_AAC,ESP_AUDIO_SIMPLE_DEC_TYPE_TS,ESP_AUDIO_SIMPLE_DEC_TYPE_FLAC};\n',
     'esp_crt_bundle.h': '#pragma once\ninline int esp_crt_bundle_attach(void*) {return 0;}\n',
     'esp_log.h': '#pragma once\n#include <cstdio>\n#define ESP_LOGW(tag,...) do {(void)tag; printf(__VA_ARGS__); puts("");} while(0)\n#define ESP_LOGI ESP_LOGW\n',
     'esp_timer.h': '#pragma once\n#include <cstdint>\nint64_t esp_timer_get_time();\n',
     'freertos/FreeRTOS.h': '#pragma once\n#define pdMS_TO_TICKS(x) (x)\n',
     'freertos/task.h': '#pragma once\nvoid vTaskDelay(unsigned);\n',
 }
-TEST = r'''
+HTTP_FIXTURE = r'''
 #include "apps/radio/radio_source.h"
-#include "apps/podcast/podcast_catalog.h"
 #include <cassert>
 #include <cstring>
 #include <map>
@@ -47,10 +46,9 @@ struct Response {std::string body,mime="application/vnd.apple.mpegurl",redirect;
 struct Http {esp_http_client_config_t cfg;std::string url;Response response;size_t offset=0;};
 static std::map<std::string,std::vector<Response>> responses;
 static std::map<std::string,unsigned> requests;
-static unsigned live=0,peak=0,waits=0;
-static int64_t clock_us=0;
-static bool cancelled=false,cancel_wait=false;
+static unsigned live=0,peak=0;
 static std::string received_range;
+static void (*observe_read)(size_t,size_t) = nullptr;
 Http* esp_http_client_init(const esp_http_client_config_t*c){auto*p=new Http; p->cfg=*c;p->url=c->url;++live;peak=std::max(peak,live);return p;}
 int esp_http_client_open(Http*p,int){auto i=responses.find(p->url);if(i==responses.end())return -1;auto n=requests[p->url]++;p->response=i->second[std::min<size_t>(n,i->second.size()-1)];p->offset=0;return 0;}
 int esp_http_client_fetch_headers(Http*p){char key[]="Content-Type";esp_http_client_event_t e{HTTP_EVENT_ON_HEADER,p->cfg.user_data,key,p->response.mime.data()};if(p->cfg.event_handler)p->cfg.event_handler(&e);return int(p->response.body.size());}
@@ -60,19 +58,73 @@ void esp_http_client_set_header(Http*,const char* key,const char* value){if(!str
 void esp_http_client_close(Http*){}
 void esp_http_client_cleanup(Http*p){assert(live);--live;delete p;}
 int esp_http_client_get_url(Http*p,char*out,size_t size){if(p->url.size()>=size)return -1;strcpy(out,p->url.c_str());return 0;}
-int esp_http_client_read(Http*p,char*out,size_t size){auto n=std::min({size,p->response.body.size()-p->offset,size_t(73)});memcpy(out,p->response.body.data()+p->offset,n);p->offset+=n;return int(n);}
+int esp_http_client_read(Http*p,char*out,size_t size){auto n=std::min({size,p->response.body.size()-p->offset,size_t(73)});memcpy(out,p->response.body.data()+p->offset,n);p->offset+=n;if(observe_read)observe_read(p->offset,size);return int(n);}
 bool esp_http_client_is_complete_data_received(Http*p){return p->offset==p->response.body.size()&&!p->response.truncated;}
+'''
+TEST = HTTP_FIXTURE + r'''
+#include "apps/podcast/podcast_catalog.h"
+static unsigned waits=0;
+static int64_t clock_us=0;
+static bool cancelled=false,cancel_wait=false;
 int64_t esp_timer_get_time(){return clock_us;}
 void vTaskDelay(unsigned ms){clock_us+=ms*1000;++waits;if(cancel_wait)cancelled=true;}
 bool stop(void*){return cancelled;}
 std::string adts(char payload){std::string s(1000,payload);s[0]=char(0xff);s[1]=char(0xf1);return s;}
 void reset(){assert(!live);received_range.clear();responses.clear();requests.clear();clock_us=0;waits=0;cancelled=cancel_wait=false;}
 std::string drain(RadioSource&s){std::string out;uint8_t data[127];for(unsigned i=0;i<1000;++i){int n=s.read(data,sizeof(data));if(n<=0)return out;out.append((char*)data,n);}assert(false);return {};}
+void check_music(const std::string &body, const std::string &mime, esp_audio_simple_dec_type_t expected,
+                 uint32_t offset=0, int status=200,
+                 esp_audio_simple_dec_type_t previous=ESP_AUDIO_SIMPLE_DEC_TYPE_NONE,
+                 const char *url="http://r/music"){
+ reset();
+ responses[url]={{body,mime,"",status}};
+ RadioSource source(stop,nullptr);
+ assert(source.open_music(url,offset,previous));
+ assert(source.type()==expected && source.content_type()==mime);
+ assert(source.status()==status && drain(source)==body && source.complete());
+ if(offset) assert(received_range=="bytes="+std::to_string(offset)+"-");
+}
 int main(){
  reset();responses["http://r/mp3"]={{std::string("\xff\xfb")+std::string(2000,'m'),"audio/mpeg"}};
  {RadioSource s(stop,nullptr);assert(s.open("http://r/mp3")&&s.type()==ESP_AUDIO_SIMPLE_DEC_TYPE_MP3);assert(drain(s)==responses["http://r/mp3"][0].body&&s.complete());}
  reset();responses["http://r/wrong.mp3"]={{adts('a'),"audio/aacp"}};
  {RadioSource s(stop,nullptr);assert(s.open("http://r/wrong.mp3")&&s.type()==ESP_AUDIO_SIMPLE_DEC_TYPE_AAC);assert(drain(s)==adts('a'));}
+ const std::string flac = std::string("fLaC\0\0\0\x22",8) + std::string(1000,'f');
+ const std::string mp3=std::string("\xff\xfb\x90\x64",4)+std::string(1000,'m');
+ const std::string aac=std::string("\xff\xf1\x50\x80\x01\x1f\xfc",7)+std::string(1000,'a');
+ for(const std::string mime:{"audio/mpeg","audio/aac","audio/flac","application/octet-stream","application/vnd.apple.mpegurl",""})
+     check_music(flac,mime,ESP_AUDIO_SIMPLE_DEC_TYPE_FLAC);
+ check_music(flac,"application/vnd.apple.mpegurl",ESP_AUDIO_SIMPLE_DEC_TYPE_FLAC,0,200,
+             ESP_AUDIO_SIMPLE_DEC_TYPE_NONE,"http://r/track.m3u8");
+ check_music(mp3,"audio/aac",ESP_AUDIO_SIMPLE_DEC_TYPE_MP3);
+ check_music(aac,"audio/mpeg",ESP_AUDIO_SIMPLE_DEC_TYPE_AAC);
+ const std::string id3("ID3\x04\x00\x00\x00\x00\x00\x00",10);
+ check_music(id3+flac,"audio/mpeg",ESP_AUDIO_SIMPLE_DEC_TYPE_FLAC);
+ check_music(id3+mp3,"audio/aac",ESP_AUDIO_SIMPLE_DEC_TYPE_MP3);
+ check_music(id3+aac,"audio/mpeg",ESP_AUDIO_SIMPLE_DEC_TYPE_AAC);
+ const std::string cover=std::string("ID3\x04\x00\x00\x00\x00\x10\x00",10)+std::string(2048,'i');
+ reset();responses["http://r/cover.mp3"]={{cover+flac,"audio/mpeg"}};
+ {RadioSource s(stop,nullptr);assert(s.open_music("http://r/cover.mp3",0));
+  assert(s.type()==ESP_AUDIO_SIMPLE_DEC_TYPE_FLAC && s.skipped_id3_bytes()==cover.size());
+  assert(s.id3_payload_offset()==cover.size() && s.prefix_size()>=16 && !memcmp(s.prefix_data(),cover.data(),16));
+  assert(drain(s)==flac && s.complete() && requests["http://r/cover.mp3"]==1);}
+ check_music(std::string(1000,'x'),"audio/mpeg",ESP_AUDIO_SIMPLE_DEC_TYPE_FLAC,
+             1234,206,ESP_AUDIO_SIMPLE_DEC_TYPE_FLAC);
+ check_music(flac,"audio/mpeg",ESP_AUDIO_SIMPLE_DEC_TYPE_FLAC,1234,200,ESP_AUDIO_SIMPLE_DEC_TYPE_MP3);
+ reset();responses["http://r/stream.m3u8"]={{"#EXTM3U\n#EXTINF:6,\npart.aac\n#EXT-X-ENDLIST\n"}};
+ responses["http://r/part.aac"]={{aac,"audio/aac"}};
+ {RadioSource s(stop,nullptr);assert(s.open_music("http://r/stream.m3u8",0));
+  assert(s.type()==ESP_AUDIO_SIMPLE_DEC_TYPE_AAC && drain(s)==aac && s.complete());}
+ for(const std::string mime:{"audio/mpeg","audio/flac"}){
+  reset();responses["http://r/song"]={{flac,mime}};
+  RadioSource s(stop,nullptr);
+  assert(s.open("http://r/song")==(mime=="audio/mpeg"));
+  assert(s.content_type()==mime && s.prefix_size()>=16 && !memcmp(s.prefix_data(),flac.data(),16));
+  if(mime=="audio/mpeg") assert(drain(s)==flac);
+ }
+ reset();responses["http://r/tiny"]={{std::string("\xff\0",2),""}};
+ {RadioSource s(stop,nullptr);assert(!s.open("http://r/tiny") && !*s.content_type());
+  assert(s.prefix_size()==2 && s.prefix_data()[0]==0xff && s.prefix_data()[1]==0);}
  reset();
  responses["http://r/start.m3u8"]={{"","", "https://cdn.test/live/master.m3u8",302}};
  responses["https://cdn.test/live/master.m3u8"]={{"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=64000,CODECS=\"mp4a.40.2\"\nmedia.m3u8\n"}};
@@ -183,8 +235,7 @@ int main(){
  assert(live==0);puts("Production HLS transport: redirects, segments, no replay, refresh, cancellation, cleanup, invalid bodies PASS");
 }
 '''
-with tempfile.TemporaryDirectory(prefix='radio-source-') as temp:
-    tmp = Path(temp)
+def run(tmp):
     for name, source in HEADERS.items():
         path = tmp / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -196,3 +247,8 @@ with tempfile.TemporaryDirectory(prefix='radio-source-') as temp:
                     str(ROOT/'main/apps/radio/radio_source.cc'), str(ROOT/'main/apps/podcast/podcast_catalog.cc'),
                     str(ROOT/'tests/vendor/cjson/cJSON.c'), '-o', str(tmp/'test')], check=True)
     subprocess.run([str(tmp/'test')], check=True)
+
+
+if __name__ == '__main__':
+    with tempfile.TemporaryDirectory(prefix='radio-source-') as temp:
+        run(Path(temp))

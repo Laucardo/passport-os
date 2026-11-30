@@ -26,7 +26,7 @@ static bool s_tx_primed, s_rx_primed;
 static uint32_t s_hz;
 static uint8_t  s_bits, s_ch;
 static bool     s_opened;
-typedef enum { AUDIO_DUPLEX, AUDIO_CAPTURE, AUDIO_PLAYBACK, AUDIO_FEEDBACK } audio_profile_t;
+typedef enum { AUDIO_DUPLEX, AUDIO_CAPTURE, AUDIO_PLAYBACK, AUDIO_FEEDBACK, AUDIO_FLAC_PLAYBACK } audio_profile_t;
 static audio_profile_t s_profile;
 static uint8_t  s_requested_volume = 100;
 static bool s_feedback_owner;
@@ -57,11 +57,16 @@ static esp_err_t i2s_profile_init(audio_profile_t profile) {
         .role = I2S_ROLE_MASTER,
         .dma_desc_num = compact ? 4 : 6,
         .dma_frame_num = compact ? 160 : 240,
-        // Capture: 40 ms at 16 kHz. Playback retains the existing 6*240 ring.
+        // Capture: 40 ms at 16 kHz. Regular playback uses the 6*240 ring.
         .auto_clear_after_cb = true,
         .auto_clear_before_cb = false,
         .intr_priority = 0,
     };
+    if (profile == AUDIO_FLAC_PLAYBACK) {
+        // Cover a complete 4608-sample FLAC frame while the CPU decodes the next one.
+        chan.dma_desc_num = BSP_AUDIO_FLAC_DMA_DESCRIPTORS;
+        chan.dma_frame_num = BSP_AUDIO_FLAC_DMA_FRAMES;
+    }
     esp_err_t e = i2s_new_channel(&chan, tx ? &s_tx : NULL, rx ? &s_rx : NULL);
     if (e != ESP_OK) { ESP_LOGE(TAG, "i2s_new_channel 失败: %s", esp_err_to_name(e)); return e; }
 
@@ -76,8 +81,9 @@ static esp_err_t i2s_profile_init(audio_profile_t profile) {
         .slot_cfg = {
             .data_bit_width = I2S_DATA_BIT_WIDTH_16BIT,
             .slot_bit_width = I2S_SLOT_BIT_WIDTH_AUTO,
-            .slot_mode = I2S_SLOT_MODE_STEREO,
-            .slot_mask = I2S_STD_SLOT_BOTH,
+            // The FLAC player sends downmixed mono. Allocate the final ring size from the start.
+            .slot_mode = profile == AUDIO_FLAC_PLAYBACK ? I2S_SLOT_MODE_MONO : I2S_SLOT_MODE_STEREO,
+            .slot_mask = profile == AUDIO_FLAC_PLAYBACK ? I2S_STD_SLOT_LEFT : I2S_STD_SLOT_BOTH,
             .ws_width = I2S_DATA_BIT_WIDTH_16BIT,
             .ws_pol = false,
             .bit_shift = true,
@@ -205,6 +211,12 @@ esp_err_t bsp_audio_init_capture(void) {
 esp_err_t bsp_audio_init_playback(void) {
     control_lock();
     esp_err_t result = audio_init(AUDIO_PLAYBACK);
+    control_unlock();
+    return result;
+}
+esp_err_t bsp_audio_init_flac_playback(void) {
+    control_lock();
+    esp_err_t result = audio_init(AUDIO_FLAC_PLAYBACK);
     control_unlock();
     return result;
 }

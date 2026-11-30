@@ -70,6 +70,7 @@ idf_component_register(
         "apps/netease/netease_json.cc"
         "apps/netease/netease_lyrics.cc"
         "apps/netease/netease_player.cc"
+        "apps/netease/foxenflac/foxen-flac.c"
         "apps/netease/netease_ui.cc"
         "apps/home/home_profile.c"
         "apps/home/home_clock.c"
@@ -142,6 +143,9 @@ add_custom_command(OUTPUT "${phone_setup_gz}"
 add_custom_target(phone_setup_gz DEPENDS "${phone_setup_gz}")
 add_dependencies(${COMPONENT_LIB} phone_setup_gz)
 target_add_binary_data(${COMPONENT_LIB} "${phone_setup_gz}" BINARY)
+
+# FLAC frame decoding must keep up with the PCM clock on the ESP32-C3.
+set_property(SOURCE "apps/netease/foxenflac/foxen-flac.c" APPEND PROPERTY COMPILE_OPTIONS "-O2")
 
 if(PASSPORT_RADIO_HLS_TEST)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE PASSPORT_RADIO_HLS_TEST=1)

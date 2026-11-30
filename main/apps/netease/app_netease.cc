@@ -1,7 +1,7 @@
-// NetEase Cloud Music: QR login, playlists and sequential MP3 playback.
+// NetEase Cloud Music: QR login, playlists and sequential track playback.
 //
 // One music task runs every network step in order, so the TLS session used
-// for logged-in requests and the MP3 decoder never coexist. Its stack, the
+// for logged-in requests and the audio decoder never coexist. Its stack, the
 // compressed FIFO and the model all live in the shared audio workspace.
 #include "apps/app_base.h"
 #include "apps/netease/netease_api.h"
@@ -612,7 +612,7 @@ void play_from(uint16_t index) {
                 Guard g;
                 model().session = true;
             }
-            const PlayOutcome o = play({t.url, offset, total, t.song.duration_ms, interrupted}, model().tasks);
+            const PlayOutcome o = play({t.url, offset, total, t.song.duration_ms, interrupted, t.id}, model().tasks);
             {
                 Guard g;
                 model().session = false;

@@ -118,9 +118,10 @@ int main(){
 }
 '''
 
-# Execute each production buffer gate with a paced HTTP reader. The initial
-# frame is now admitted after two 4 KiB chunks, retaining the same refill gate.
+# Exercise the production refill gates with a paced HTTP reader. The full
+# FLAC player test separately checks its initial prefetch after metadata.
 gates = r'''
+#include <algorithm>
 #include <atomic>
 #include <cassert>
 #include <cstddef>
@@ -130,29 +131,35 @@ gates = r'''
 struct Buffer {std::size_t bytes;std::size_t available(){return bytes;}};
 struct Source {bool complete() const {return true;}};
 struct Reader {std::atomic<bool> finished;Buffer buffer;Source source{};};
+struct Timing {size_t min_fifo{};bool active() const {return false;}};
 static Reader *active;static unsigned waits;
 static void vTaskDelay(unsigned){assert(++waits<8);active->buffer.bytes+=4096;}
 '''
 for name, path, marker in (
-    ('music', 'main/apps/netease/netease_player.cc', '        if (buffering) s_buffering'),
+    ('music', 'main/apps/netease/netease_player.cc', '        if (buffering)'),
     ('radio', 'main/apps/radio/radio_player.cc', '            buffering = false;'),
 ):
     player = (root / path).read_text()
     start = player.index('const bool finished = reader.finished.load')
     end = player.index(marker, start)
-    gates += f'bool {name}(size_t bytes,bool finished){{Reader reader{{finished,{{bytes}}}};active=&reader;waits=0;'
+    gates += f'bool {name}(size_t bytes,bool finished,[[maybe_unused]] bool is_flac){{Reader reader{{finished,{{bytes}}}};active=&reader;waits=0;'
+    if name == 'music':
+        gates += 'bool format_ready=true;Timing timing;'
     gates += 'constexpr size_t capacity=16384;bool buffering=true;[[maybe_unused]] bool reached_end=false;while(true){'
     gates += player[start:end] + 'return true;}return false;}\n'
 gates += r'''
 int main(){
  for(auto admit:{music,radio}){
-  assert(admit(0,false)&&waits==2);
-  assert(admit(4096,false)&&waits==1);
-  assert(admit(8192,false)&&waits==0);
-  assert(admit(1024,true)&&waits==0);
-  assert(!admit(0,true)&&waits==0);
+  assert(admit(0,false,false)&&waits==2);
+  assert(admit(4096,false,false)&&waits==1);
+  assert(admit(8192,false,false)&&waits==0);
+  assert(admit(1024,true,false)&&waits==0);
+  assert(!admit(0,true,false)&&waits==0);
  }
- puts("Both production buffer gates: paced 8 KiB start/refill, short EOF, empty EOF PASS");
+ assert(music(0,false,true)&&waits==1);
+ assert(music(1,false,true)&&waits==0);
+ assert(!music(0,true,true)&&waits==0);
+ puts("Paced MP3/radio buffering, FLAC immediate refill, short and empty EOF PASS");
 }
 '''
 with tempfile.TemporaryDirectory(prefix='passport-media-startup-') as temporary:

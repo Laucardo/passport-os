@@ -105,6 +105,7 @@ python3 tests/test_radio_catalog.py
     -Imain tests/test_radio_hls.cc -o "$test_dir/radio-hls"
 "$test_dir/radio-hls"
 python3 tests/test_radio_source.py
+python3 tests/test_netease_flac.py
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -pthread \
     -fsanitize=address,undefined -g -Imain tests/test_radio_stream_buffer.cc -o "$test_dir/radio-buffer"
 "$test_dir/radio-buffer"

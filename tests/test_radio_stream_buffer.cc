@@ -12,9 +12,11 @@
 #include "apps/radio/radio_stream_buffer.h"
 #undef private
 
-static void stream_test(std::size_t capacity, bool wrap) {
-    std::vector<uint8_t> storage(capacity);
-    radio_stream::Buffer buffer(storage.data(), storage.size());
+static void stream_test(std::size_t segment_size, bool wrap, bool split = false) {
+    std::vector<uint8_t> storage(segment_size), extra(split ? segment_size : 0);
+    radio_stream::Buffer buffer(storage.data(), storage.size(), split ? extra.data() : nullptr);
+    const auto capacity = segment_size * (split ? 2 : 1);
+    assert(buffer.capacity() == capacity);
     if (wrap) buffer.read_ = buffer.write_ = UINT32_MAX - 111;
     constexpr std::size_t total = 1'000'000;
     std::thread producer([&] {
@@ -46,9 +48,31 @@ static void stream_test(std::size_t capacity, bool wrap) {
 }
 
 int main() {
+    {
+        uint8_t first[16], second[16], out[32];
+        radio_stream::Buffer buffer(first, sizeof(first), second);
+        unsigned sent = 0, consumed = 0;
+        // Start in each segment, then read a full ring in one request. Its
+        // bytes occupy the tail of one segment, all of the other, and the head.
+        for (const unsigned count : {7u, 32u, 16u, 32u}) {
+            for (unsigned left = count; left;) {
+                size_t room;
+                auto *dest = buffer.write_data(room);
+                const auto n = std::min<size_t>(room, left);
+                assert(n);
+                for (size_t i = 0; i < n; ++i) dest[i] = static_cast<uint8_t>(sent++);
+                buffer.commit(n);
+                left -= n;
+            }
+            assert(buffer.read(out, sizeof(out)) == count);
+            for (unsigned i = 0; i < count; ++i) assert(out[i] == consumed++);
+        }
+    }
     for (auto capacity : {8u * 1024, 16u * 1024}) {
         stream_test(capacity, false);
         stream_test(capacity, true);
+        stream_test(capacity, false, true);
+        stream_test(capacity, true, true);
     }
     std::vector<uint8_t> source, expected;
     for (unsigned section = 0; section < 80; ++section) {

@@ -18,6 +18,9 @@ esp_err_t bsp_audio_init(void);
 esp_err_t bsp_audio_init_capture(void);
 // TX-only, normal playback DMA ring. No microphone channel is allocated.
 esp_err_t bsp_audio_init_playback(void);
+// TX-only, deeper DMA ring for FLAC's frame-at-a-time decoding.
+enum { BSP_AUDIO_FLAC_DMA_DESCRIPTORS = 8, BSP_AUDIO_FLAC_DMA_FRAMES = 768 };
+esp_err_t bsp_audio_init_flac_playback(void);
 
 // Short system feedback may initialize only an idle codec. It must not reuse
 // another owner's device. The registry must await its shutdown before an app starts.
